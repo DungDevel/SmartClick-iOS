@@ -95,6 +95,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(header: Text("Diagnostics")) {
+                    NavigationLink(destination: ConnectionLogsView()) {
+                        Label("Connection Logs", systemImage: "list.bullet.rectangle")
+                    }
+                }
+
                 if !isPremium {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {

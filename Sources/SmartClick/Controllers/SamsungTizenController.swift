@@ -29,8 +29,15 @@ public class SamsungTizenController: ObservableObject, ITvController {
             forName: UIApplication.willEnterForegroundNotification,
             object: nil,
             queue: .main
-        ) { _ in
-            print("📺 [SamsungTV] App returned to foreground.")
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self = self else { return }
+                ConnectionLogStore.shared.addLog("SamsungTV: App returned to foreground. Checking connection state...")
+                if case .disconnected = self.connectionState, !self.currentIp.isEmpty {
+                    ConnectionLogStore.shared.addLog("SamsungTV: Reconnecting to active IP \(self.currentIp)...")
+                    await self.connect(ipAddress: self.currentIp)
+                }
+            }
         }
     }
 
@@ -42,25 +49,26 @@ public class SamsungTizenController: ObservableObject, ITvController {
         self.currentIp = ipAddress
         connectionState = .connecting
         feedbackMessage = "Connecting to \(ipAddress)..."
-        print("📺 [SamsungTV] Connecting to IP: \(ipAddress)")
+        ConnectionLogStore.shared.addLog("SamsungTV: Connecting to IP \(ipAddress)")
 
         do {
-            print("📺 [SamsungTV] Step 1: Fetching device info via http://\(ipAddress):8001/api/v2/")
-            let deviceInfo = try await fetchDeviceInfo(ip: ipAddress)
-            let deviceName = deviceInfo["modelName"] as? String ?? "Samsung TV"
-            print("📺 [SamsungTV] Device info retrieved successfully. Model: \(deviceName)")
+            try await RetryManager.retryOperation(maxAttempts: 3, delay: 1.0) {
+                ConnectionLogStore.shared.addLog("SamsungTV: Fetching device info from http://\(ipAddress):8001/api/v2/")
+                let deviceName = try await self.fetchDeviceModelName(ip: ipAddress)
+                ConnectionLogStore.shared.addLog("SamsungTV: Device info retrieved: \(deviceName)")
 
-            print("📺 [SamsungTV] Step 2: Establishing WSS connection on port 8002 (Token saved: \(token != nil))")
-            try await establishWebSocket(ip: ipAddress, deviceName: deviceName)
+                ConnectionLogStore.shared.addLog("SamsungTV: Establishing WSS connection on port 8002")
+                try await self.establishWebSocket(ip: ipAddress, deviceName: deviceName)
+            }
         } catch {
-            print("📺 [SamsungTV] ❌ Connection error: \(error.localizedDescription)")
+            ConnectionLogStore.shared.addLog("SamsungTV: Connection failed after retries: \(error.localizedDescription)")
             connectionState = .error(message: error.localizedDescription)
             feedbackMessage = "Connection failed: \(error.localizedDescription)"
         }
     }
 
     public func disconnect() async {
-        print("📺 [SamsungTV] Disconnecting user session...")
+        ConnectionLogStore.shared.addLog("SamsungTV: Disconnecting user session...")
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
         connectionState = .disconnected
@@ -69,7 +77,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
 
     public func sendCommand(_ command: RemoteCommand) async {
         guard let key = SamsungKeyMapper.mapCommand(command) else {
-            print("📺 [SamsungTV] ⚠️ Command not supported: \(command)")
+            ConnectionLogStore.shared.addLog("SamsungTV: Command not supported: \(command)")
             feedbackMessage = "Command not supported on Samsung TV"
             return
         }
@@ -81,31 +89,35 @@ public class SamsungTizenController: ObservableObject, ITvController {
         let message = URLSessionWebSocketTask.Message.string(jsonString)
         do {
             try await webSocketTask?.send(message)
-            print("📺 [SamsungTV] 📤 Sent command: \(command) (Key: \(key))")
+            ConnectionLogStore.shared.addLog("SamsungTV: Sent command \(command)")
             feedbackMessage = "Sent: \(command)"
         } catch {
-            print("📺 [SamsungTV] ❌ Failed to send command: \(error.localizedDescription)")
+            ConnectionLogStore.shared.addLog("SamsungTV: Failed to send command, attempting reconnect...")
             feedbackMessage = "Failed to send command"
+            if !currentIp.isEmpty {
+                await connect(ipAddress: currentIp)
+            }
         }
     }
 
-    private func fetchDeviceInfo(ip: String) async throws -> [String: Any] {
+    private func fetchDeviceModelName(ip: String) async throws -> String {
         guard let url = URL(string: "http://\(ip):8001/api/v2/") else {
             throw URLError(.badURL)
         }
         let (data, _) = try await URLSession.shared.data(from: url)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let device = json["device"] as? [String: Any] else {
-            throw URLError(.cannotParseResponse)
+              let device = json["device"] as? [String: Any],
+              let model = device["modelName"] as? String else {
+            return "Samsung TV"
         }
-        return device
+        return model
     }
 
     private func establishWebSocket(ip: String, deviceName: String) async throws {
         let appNameBase64 = Data("SmartClick".utf8).base64EncodedString()
         var urlString = "wss://\(ip):8002/api/v2/channels/samsung.remote.control?name=\(appNameBase64)"
-        if let token = token {
-            urlString += "&token=\(token)"
+        if token != nil {
+            urlString += "&token=\(token!)"
         }
 
         guard let url = URL(string: urlString) else {
@@ -114,11 +126,11 @@ public class SamsungTizenController: ObservableObject, ITvController {
 
         let delegate = SamsungWebSocketDelegate(expectedSha256: expectedCertSha256) { [weak self] certSha256 in
             Task { @MainActor in
-                print("📺 [SamsungTV] 🔒 TOFU Certificate SHA-256 fingerprint captured: \(certSha256)")
+                ConnectionLogStore.shared.addLog("SamsungTV: TOFU Certificate fingerprint captured")
                 if self?.expectedCertSha256 == nil {
                     self?.expectedCertSha256 = certSha256
                     KeychainHelper.shared.save(key: "samsung_cert_sha256", value: certSha256)
-                    print("📺 [SamsungTV] 💾 Saved certificate fingerprint to Keychain.")
+                    ConnectionLogStore.shared.addLog("SamsungTV: Saved certificate fingerprint to Keychain")
                 }
             }
         }
@@ -129,7 +141,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
 
         connectionState = .waitingForApproval
         feedbackMessage = "Please press Allow on your Samsung TV..."
-        print("📺 [SamsungTV] ⏳ Waiting for TV approval (Press Allow on TV)...")
+        ConnectionLogStore.shared.addLog("SamsungTV: Waiting for TV approval...")
 
         let task = session.webSocketTask(with: url)
         self.webSocketTask = task
@@ -152,7 +164,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
                     }
                     self.listenForMessages(task: task, deviceName: deviceName)
                 case .failure(let error):
-                    print("📺 [SamsungTV] ❌ WebSocket error received: \(error.localizedDescription)")
+                    ConnectionLogStore.shared.addLog("SamsungTV: WebSocket error: \(error.localizedDescription)")
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
                 @unknown default:
@@ -169,19 +181,19 @@ public class SamsungTizenController: ObservableObject, ITvController {
             return
         }
 
-        print("📺 [SamsungTV] 📥 Received WS Event: \(event)")
+        ConnectionLogStore.shared.addLog("SamsungTV: WS Event: \(event)")
 
         if event == "ms.channel.connect" {
             if let dataMap = json["data"] as? [String: Any], let newToken = dataMap["token"] as? String {
                 self.token = newToken
                 KeychainHelper.shared.save(key: "samsung_token", value: newToken)
-                print("📺 [SamsungTV] 💾 Saved new Samsung token to Keychain (token value omitted for security).")
+                ConnectionLogStore.shared.addLog("SamsungTV: Saved new token to Keychain")
             }
             connectionState = .connected(deviceName: deviceName)
             feedbackMessage = "Connected to \(deviceName)"
-            print("📺 [SamsungTV] ✅ Successfully connected to \(deviceName)!")
+            ConnectionLogStore.shared.addLog("SamsungTV: Connected successfully to \(deviceName)")
         } else if event == "ms.channel.unauthorized" {
-            print("📺 [SamsungTV] ⛔ Unauthorized / Rejected on TV.")
+            ConnectionLogStore.shared.addLog("SamsungTV: Unauthorized / Rejected on TV")
             connectionState = .error(message: "Rejected on TV")
             feedbackMessage = "Pairing rejected on TV"
         }
@@ -208,14 +220,11 @@ private final class SamsungWebSocketDelegate: NSObject, URLSessionWebSocketDeleg
 
                 if let expected = expectedSha256 {
                     if sha256.lowercased() == expected.lowercased() {
-                        print("📺 [SamsungTV] 🔐 Certificate pinning verification passed.")
                         return (.useCredential, URLCredential(trust: trust))
                     } else {
-                        print("📺 [SamsungTV] ❌ Certificate pinning failed! Expected: \(expected), Got: \(sha256)")
                         return (.cancelAuthenticationChallenge, nil)
                     }
                 } else {
-                    print("📺 [SamsungTV] 🔓 TOFU: Accepting self-signed certificate on first use.")
                     return (.useCredential, URLCredential(trust: trust))
                 }
             }

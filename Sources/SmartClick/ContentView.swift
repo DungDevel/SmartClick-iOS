@@ -53,11 +53,17 @@ struct ContentView: View {
                         }
                 }
                 .onAppear {
-                    // Auto-connect to active saved TV on launch if connected state is disconnected
-                    if case .disconnected = samsungController.connectionState {
-                        print("📺 [AppStartup] Auto-connecting to saved active Samsung TV at \(samsungController.manualIpInput)")
-                        Task {
-                            await samsungController.connect(ipAddress: samsungController.manualIpInput)
+                    // Auto-connect on app launch using the correct driver based on saved TV's protocol
+                    print("📺 [AppStartup] Connecting with active driver protocol: \(tvProtocol)")
+                    Task {
+                        if tvProtocol == "samsung" {
+                            if case .disconnected = samsungController.connectionState {
+                                await samsungController.connect(ipAddress: samsungController.manualIpInput)
+                            }
+                        } else {
+                            if case .disconnected = lgController.connectionState {
+                                await lgController.connect(ipAddress: lgController.manualIpInput)
+                            }
                         }
                     }
                 }

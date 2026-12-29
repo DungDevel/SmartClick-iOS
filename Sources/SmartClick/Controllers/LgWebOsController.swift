@@ -3,6 +3,7 @@ import Foundation
 import Combine
 import Security
 import SmartClickCore
+import UIKit
 
 @MainActor
 public class LgWebOsController: ObservableObject, ITvController {
@@ -20,27 +21,62 @@ public class LgWebOsController: ObservableObject, ITvController {
     private var pointerSocketTask: URLSessionWebSocketTask? = nil
     private var urlSession: URLSession? = nil
     private var commandIdCounter = 1
+    private var currentIp: String = ""
 
     public init() {
         self.clientKey = KeychainHelper.shared.read(key: "lg_client_key")
         self.expectedCertSha256 = KeychainHelper.shared.read(key: "lg_cert_sha256")
+
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self = self else { return }
+                ConnectionLogStore.shared.addLog("LGTV: App returned to foreground. Checking connection state...")
+                if case .disconnected = self.connectionState, !self.currentIp.isEmpty {
+                    ConnectionLogStore.shared.addLog("LGTV: Reconnecting to active IP \(self.currentIp)...")
+                    await self.connect(ipAddress: self.currentIp)
+                }
+            }
+        }
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     public func connect(ipAddress: String) async {
+        self.currentIp = ipAddress
         connectionState = .connecting
         feedbackMessage = "Connecting to LG TV at \(ipAddress)..."
+        ConnectionLogStore.shared.addLog("LGTV: Connecting to IP \(ipAddress)")
 
+        do {
+            try await RetryManager.retryOperation(maxAttempts: 3, delay: 1.0) {
+                try await self.performConnection(ipAddress: ipAddress)
+            }
+        } catch {
+            ConnectionLogStore.shared.addLog("LGTV: Connection failed after retries: \(error.localizedDescription)")
+            connectionState = .error(message: error.localizedDescription)
+            feedbackMessage = "Connection failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func performConnection(ipAddress: String) async throws {
         let wsUrlString = "wss://\(ipAddress):3001"
         guard let url = URL(string: wsUrlString) else {
-            connectionState = .error(message: "Invalid URL")
-            return
+            throw URLError(.badURL)
         }
 
         let delegate = LgWebSocketDelegate(expectedSha256: expectedCertSha256) { [weak self] certSha256 in
             Task { @MainActor in
+                ConnectionLogStore.shared.addLog("LGTV: TOFU Certificate fingerprint captured")
                 if self?.expectedCertSha256 == nil {
                     self?.expectedCertSha256 = certSha256
                     KeychainHelper.shared.save(key: "lg_cert_sha256", value: certSha256)
+                    ConnectionLogStore.shared.addLog("LGTV: Saved certificate fingerprint to Keychain")
                 }
             }
         }
@@ -51,6 +87,7 @@ public class LgWebOsController: ObservableObject, ITvController {
 
         connectionState = .waitingForApproval
         feedbackMessage = "Please accept connection on LG TV..."
+        ConnectionLogStore.shared.addLog("LGTV: Waiting for TV acceptance...")
 
         let task = session.webSocketTask(with: url)
         self.webSocketTask = task
@@ -61,6 +98,7 @@ public class LgWebOsController: ObservableObject, ITvController {
     }
 
     public func disconnect() async {
+        ConnectionLogStore.shared.addLog("LGTV: Disconnecting user session...")
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
         pointerSocketTask?.cancel(with: .normalClosure, reason: nil)
@@ -78,19 +116,24 @@ public class LgWebOsController: ObservableObject, ITvController {
             guard let jsonString = LgMessageBuilder.buildSsapRequest(uri: uri, id: reqId) else { return }
             do {
                 try await webSocketTask?.send(.string(jsonString))
+                ConnectionLogStore.shared.addLog("LGTV: Sent command \(command)")
                 feedbackMessage = "Sent: \(command)"
             } catch {
+                ConnectionLogStore.shared.addLog("LGTV: Failed to send command")
                 feedbackMessage = "Failed to send command"
             }
         } else if let pointerKey = mapping.pointerKey {
             let payload = LgMessageBuilder.buildPointerButtonPayload(name: pointerKey)
             do {
                 try await pointerSocketTask?.send(.string(payload))
+                ConnectionLogStore.shared.addLog("LGTV: Sent pointer command \(command)")
                 feedbackMessage = "Sent: \(command)"
             } catch {
+                ConnectionLogStore.shared.addLog("LGTV: Pointer socket not ready")
                 feedbackMessage = "Pointer socket not ready"
             }
         } else {
+            ConnectionLogStore.shared.addLog("LGTV: Command not supported: \(command)")
             feedbackMessage = "Command not supported on LG TV"
         }
     }
@@ -116,6 +159,7 @@ public class LgWebOsController: ObservableObject, ITvController {
                     }
                     self.listenForMainMessages(task: task)
                 case .failure(let error):
+                    ConnectionLogStore.shared.addLog("LGTV: WebSocket error: \(error.localizedDescription)")
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
                 @unknown default:
@@ -132,17 +176,22 @@ public class LgWebOsController: ObservableObject, ITvController {
             return
         }
 
+        ConnectionLogStore.shared.addLog("LGTV: WS Event type: \(type)")
+
         if type == "registered" {
             if let payload = json["payload"] as? [String: Any], let key = payload["client-key"] as? String {
                 self.clientKey = key
                 KeychainHelper.shared.save(key: "lg_client_key", value: key)
+                ConnectionLogStore.shared.addLog("LGTV: Saved client-key to Keychain")
             }
             connectionState = .connected(deviceName: "LG webOS TV")
             feedbackMessage = "Connected to LG webOS TV"
+            ConnectionLogStore.shared.addLog("LGTV: Connected successfully")
 
             requestPointerInputSocket(task: task)
         } else if type == "error" {
             let errorDesc = json["error"] as? String ?? "Rejected"
+            ConnectionLogStore.shared.addLog("LGTV: Rejected: \(errorDesc)")
             connectionState = .error(message: errorDesc)
             feedbackMessage = "Rejected on TV: \(errorDesc)"
         } else if type == "response" {
@@ -167,6 +216,7 @@ public class LgWebOsController: ObservableObject, ITvController {
         let task = session.webSocketTask(with: url)
         self.pointerSocketTask = task
         task.resume()
+        ConnectionLogStore.shared.addLog("LGTV: Pointer socket connected")
     }
 }
 
