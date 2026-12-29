@@ -138,7 +138,6 @@ struct RemoteView<T: ITvController>: View {
                         .keyboardType(.decimalPad)
                     Button("Connect") {
                         TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
-                        Task { await controller.connect(ipAddress: ipInput) }
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -150,7 +149,6 @@ struct RemoteView<T: ITvController>: View {
                         .keyboardType(.decimalPad)
                     Button("Retry") {
                         TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
-                        Task { await controller.connect(ipAddress: ipInput) }
                     }
                     .buttonStyle(.borderedProminent)
                 }
