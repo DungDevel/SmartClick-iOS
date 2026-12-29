@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import UIKit
 import SmartClickCore
 
 struct RemoteView<T: ITvController>: View {
@@ -8,6 +9,7 @@ struct RemoteView<T: ITvController>: View {
     @State private var ipInput: String = ""
     @State private var typedText: String = ""
     @State private var showVoiceSearch: Bool = false
+    @AppStorage("isHapticEnabled") private var isHapticEnabled: Bool = true
 
     var body: some View {
         VStack(spacing: 16) {
@@ -344,6 +346,9 @@ struct RemoteView<T: ITvController>: View {
     }
 
     private func send(_ command: RemoteCommand) {
+        if isHapticEnabled {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
         Task { await controller.sendCommand(command) }
     }
 
