@@ -22,7 +22,6 @@ public struct VoiceSearchView<T: ITvController>: View {
     @State private var serviceUnavailable: Bool = false
     @State private var pendingQueryToType: String? = nil
     @State private var commandResults: [CommandResultItem] = []
-    @State private var commandTask: Task<Void, Never>? = nil
 
     @State private var audioEngine = AVAudioEngine()
     @State private var speechRecognizer: SFSpeechRecognizer?
@@ -39,7 +38,6 @@ public struct VoiceSearchView<T: ITvController>: View {
             HStack {
                 Spacer()
                 Button(action: {
-                    commandTask?.cancel()
                     session.closeSession()
                     stopRecording()
                     presentationMode.wrappedValue.dismiss()
@@ -178,7 +176,7 @@ public struct VoiceSearchView<T: ITvController>: View {
                     Button(action: {
                         session.userTappedDone()
                     }) {
-                        Text(localization.currentLanguage == .vietnamese ? "Xong" : "Done")
+                        Text(localization.localized("done"))
                             .fontWeight(.semibold)
                             .padding(.horizontal, 24)
                             .padding(.vertical, 10)
@@ -207,7 +205,6 @@ public struct VoiceSearchView<T: ITvController>: View {
             setupAndStart()
         }
         .onDisappear {
-            commandTask?.cancel()
             session.closeSession()
             stopRecording()
         }
@@ -224,6 +221,13 @@ public struct VoiceSearchView<T: ITvController>: View {
         case .error(let msg):
             return msg
         }
+    }
+
+    private var currentProtocolType: String {
+        if controller is SamsungTizenController { return "samsung" }
+        if controller is LgWebOsController { return "lg" }
+        if controller is RokuController { return "roku" }
+        return "samsung"
     }
 
     private func setupSessionCallbacks() {
@@ -246,8 +250,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         }
 
         session.onSendCommand = { intent in
-            commandTask?.cancel()
-            commandTask = Task { @MainActor in
+            Task { @MainActor in
                 let parsedIntents = IntentParser.parseAll(recognizedText, language: localization.currentLanguage.rawValue)
                 await executeParsedIntents(parsedIntents)
             }
@@ -300,7 +303,6 @@ public struct VoiceSearchView<T: ITvController>: View {
     }
 
     private func startListening() {
-        commandTask?.cancel()
         stopRecording()
         state = .listening
         recognizedText = ""
@@ -375,38 +377,60 @@ public struct VoiceSearchView<T: ITvController>: View {
     }
 
     private func executeParsedIntents(_ parsedIntents: [ParsedIntent]) async {
-        guard case .connected = controller.connectionState else {
-            feedbackMessage = localization.localized("command_not_connected")
-            state = .result(recognizedText, .unknown(recognizedText))
-            return
-        }
-
+        let proto = currentProtocolType
         var results: [CommandResultItem] = []
+        var connectionLost = false
+
         for item in parsedIntents {
-            guard !Task.isCancelled, case .connected = controller.connectionState else { break }
+            guard case .connected = controller.connectionState else {
+                connectionLost = true
+                let desc = description(for: item.intent, count: item.count)
+                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_failed")))
+                continue
+            }
+
+            if connectionLost {
+                let desc = description(for: item.intent, count: item.count)
+                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_failed")))
+                continue
+            }
 
             let desc = description(for: item.intent, count: item.count)
+
+            guard TvCapabilityChecker.supports(protocolType: proto, intent: item.intent) else {
+                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_unsupported")))
+                continue
+            }
+
             var status = localization.localized("cmd_status_sent")
 
             switch item.intent {
             case .volumeUp:
                 for _ in 0..<item.count {
-                    guard !Task.isCancelled, case .connected = controller.connectionState else { break }
+                    guard case .connected = controller.connectionState else {
+                        connectionLost = true
+                        break
+                    }
                     await controller.sendCommand(.volumeUp)
                     try? await Task.sleep(nanoseconds: 300_000_000)
                 }
             case .volumeDown:
                 for _ in 0..<item.count {
-                    guard !Task.isCancelled, case .connected = controller.connectionState else { break }
+                    guard case .connected = controller.connectionState else {
+                        connectionLost = true
+                        break
+                    }
                     await controller.sendCommand(.volumeDown)
                     try? await Task.sleep(nanoseconds: 300_000_000)
                 }
             case .mute:
-                for _ in 0..<item.count {
-                    guard !Task.isCancelled, case .connected = controller.connectionState else { break }
-                    await controller.sendCommand(.mute)
-                    try? await Task.sleep(nanoseconds: 300_000_000)
+                // Rule 3: Mute sent only 1 time regardless of count
+                guard case .connected = controller.connectionState else {
+                    connectionLost = true
+                    break
                 }
+                await controller.sendCommand(.mute)
+                try? await Task.sleep(nanoseconds: 300_000_000)
             case .home:
                 await controller.sendCommand(.home)
             case .channelUp:
@@ -414,9 +438,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             case .channelDown:
                 await controller.sendCommand(.channelDown)
             case .openApp(let appId):
-                if controller is SamsungTizenController {
-                    status = localization.localized("cmd_status_unsupported")
-                } else if let lgCtrl = controller as? LgWebOsController {
+                if let lgCtrl = controller as? LgWebOsController {
                     let apps = ChannelCatalog.loadChannels()
                     let matched = apps.first { app in
                         app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
@@ -442,9 +464,7 @@ public struct VoiceSearchView<T: ITvController>: View {
                     status = localization.localized("cmd_status_unsupported")
                 }
             case .openAppAndSearch(let appId, let query):
-                if controller is SamsungTizenController {
-                    status = localization.localized("cmd_status_unsupported")
-                } else if let lgCtrl = controller as? LgWebOsController {
+                if let lgCtrl = controller as? LgWebOsController {
                     let apps = ChannelCatalog.loadChannels()
                     let matched = apps.first { app in
                         app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
@@ -480,15 +500,17 @@ public struct VoiceSearchView<T: ITvController>: View {
                     status = localization.localized("cmd_status_unsupported")
                 }
             case .search(let query):
-                if controller is SamsungTizenController {
-                    status = localization.localized("cmd_status_unsupported")
-                } else {
-                    // Chưa gửi gì: chỉ gửi khi người dùng bấm nút gõ từ khóa
-                    pendingQueryToType = query
-                    status = "…"
-                }
+                pendingQueryToType = query
+                status = localization.localized("cmd_status_sent")
             case .unknown:
                 status = localization.localized("cmd_status_unsupported")
+            }
+
+            if case .connected = controller.connectionState {
+                // connection active
+            } else {
+                connectionLost = true
+                status = localization.localized("cmd_status_failed")
             }
 
             results.append(CommandResultItem(description: desc, status: status))
@@ -496,22 +518,43 @@ public struct VoiceSearchView<T: ITvController>: View {
             try? await Task.sleep(nanoseconds: 300_000_000)
         }
 
-        guard !Task.isCancelled else { return }
+        if connectionLost {
+            for j in results.count..<parsedIntents.count {
+                let item = parsedIntents[j]
+                let desc = description(for: item.intent, count: item.count)
+                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_failed")))
+            }
+            commandResults = results
+        }
+
         state = .result(recognizedText, .unknown(recognizedText))
     }
 
     private func description(for intent: VoiceIntent, count: Int) -> String {
         switch intent {
-        case .volumeUp: return count > 1 ? "Volume Up (\(count)x)" : "Volume Up"
-        case .volumeDown: return count > 1 ? "Volume Down (\(count)x)" : "Volume Down"
-        case .mute: return count > 1 ? "Mute (\(count)x)" : "Mute"
-        case .home: return "Home"
-        case .channelUp: return "Channel Up"
-        case .channelDown: return "Channel Down"
-        case .openApp(let app): return "Open App: \(app)"
-        case .openAppAndSearch(let app, let q): return "Open \(app) & Search: \(q)"
-        case .search(let q): return "Search: \(q)"
-        case .unknown(let t): return "Command: \(t)"
+        case .volumeUp:
+            let base = localization.localized("cmd_desc_volume_up")
+            return count > 1 ? "\(base) (\(count)x)" : base
+        case .volumeDown:
+            let base = localization.localized("cmd_desc_volume_down")
+            return count > 1 ? "\(base) (\(count)x)" : base
+        case .mute:
+            let base = localization.localized("cmd_desc_mute")
+            return count > 1 ? "\(base) (\(count)x)" : base
+        case .home:
+            return localization.localized("cmd_desc_home")
+        case .channelUp:
+            return localization.localized("cmd_desc_channel_up")
+        case .channelDown:
+            return localization.localized("cmd_desc_channel_down")
+        case .openApp(let app):
+            return localization.localized("cmd_desc_open_app", app)
+        case .openAppAndSearch(let app, let q):
+            return localization.localized("cmd_desc_open_app_search", app, q)
+        case .search(let q):
+            return localization.localized("cmd_desc_search", q)
+        case .unknown(let t):
+            return localization.localized("cmd_desc_command", t)
         }
     }
 }

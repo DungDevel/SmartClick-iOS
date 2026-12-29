@@ -452,5 +452,16 @@
   "search_unsupported_samsung": "TV Samsung chưa hỗ trợ mở app và tìm kiếm qua giọng nói. Đã nghe: '%@'",
   "cmd_status_sent": "Đã gửi",
   "cmd_status_unsupported": "Chưa hỗ trợ",
-  "cmd_status_failed": "Không gửi được"
+  "cmd_status_failed": "Không gửi được",
+  "cmd_desc_volume_up": "Tăng âm lượng",
+  "cmd_desc_volume_down": "Giảm âm lượng",
+  "cmd_desc_mute": "Tắt tiếng",
+  "cmd_desc_home": "Trang chủ",
+  "cmd_desc_channel_up": "Tăng kênh",
+  "cmd_desc_channel_down": "Giảm kênh",
+  "cmd_desc_open_app": "Mở ứng dụng: %@",
+  "cmd_desc_open_app_search": "Mở %@ & Tìm: %@",
+  "cmd_desc_search": "Tìm kiếm: %@",
+  "cmd_desc_command": "Lệnh: %@",
+  "done": "Xong"
 }

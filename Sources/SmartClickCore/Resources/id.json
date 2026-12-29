@@ -450,5 +450,16 @@
   "search_unsupported_samsung": "Samsung TV does not support app launch and search via voice yet. Heard: '%@'",
   "cmd_status_sent": "Sent",
   "cmd_status_unsupported": "Not supported",
-  "cmd_status_failed": "Failed"
+  "cmd_status_failed": "Failed",
+  "cmd_desc_volume_up": "Volume Up",
+  "cmd_desc_volume_down": "Volume Down",
+  "cmd_desc_mute": "Mute",
+  "cmd_desc_home": "Home",
+  "cmd_desc_channel_up": "Channel Up",
+  "cmd_desc_channel_down": "Channel Down",
+  "cmd_desc_open_app": "Open App: %@",
+  "cmd_desc_open_app_search": "Open %@ & Search: %@",
+  "cmd_desc_search": "Search: %@",
+  "cmd_desc_command": "Command: %@",
+  "done": "Done"
 }
