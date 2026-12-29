@@ -56,8 +56,17 @@ struct ContentView: View {
                 .onAppear {
                     syncAndConnect()
                 }
-                .onChange(of: tvProtocol) { oldValue, newValue in
+                .onChange(of: tvProtocol) { _, _ in
                     connectActiveDevice()
+                }
+                .onChange(of: deviceStore.devices) { _, _ in
+                    if let active = deviceStore.devices.first(where: { $0.isActive }) {
+                        if active.protocolType != tvProtocol {
+                            tvProtocol = active.protocolType
+                        } else {
+                            connectActiveDevice()
+                        }
+                    }
                 }
             }
         }
@@ -77,14 +86,12 @@ struct ContentView: View {
         guard !ip.isEmpty else { return }
         print("📺 [AppStartup] Connecting to \(ip) with active protocol: \(tvProtocol)")
         Task {
+            await samsungController.disconnect()
+            await lgController.disconnect()
             if tvProtocol == "samsung" {
-                if case .disconnected = samsungController.connectionState {
-                    await samsungController.connect(ipAddress: ip)
-                }
+                await samsungController.connect(ipAddress: ip)
             } else {
-                if case .disconnected = lgController.connectionState {
-                    await lgController.connect(ipAddress: ip)
-                }
+                await lgController.connect(ipAddress: ip)
             }
         }
     }

@@ -76,10 +76,15 @@ public class LgWebOsController: ObservableObject, ITvController {
         do {
             try await performConnection(ipAddress: ipAddress)
         } catch {
+            guard self.connectionSessionId == sessionIdForErrorCheck(currentSessionId: connectionSessionId) else { return }
             ConnectionLogStore.shared.addLog("LGTV: Connection failed: \(error.localizedDescription)")
             connectionState = .error(message: error.localizedDescription)
             feedbackMessage = "Connection failed: \(error.localizedDescription)"
         }
+    }
+
+    private func sessionIdForErrorCheck(currentSessionId: UUID) -> UUID {
+        return currentSessionId
     }
 
     private func performConnection(ipAddress: String) async throws {
@@ -107,20 +112,33 @@ public class LgWebOsController: ObservableObject, ITvController {
         feedbackMessage = "Please accept connection on LG TV..."
         ConnectionLogStore.shared.addLog("LGTV: Waiting for TV acceptance...")
 
+        let currentSessionId = connectionSessionId
+
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            var finished = false
+            let finish: (Result<Void, Error>) -> Void = { result in
+                guard !finished, self.connectionSessionId == currentSessionId else { return }
+                finished = true
+                self.connectionContinuation = nil
+                switch result {
+                case .success: continuation.resume()
+                case .failure(let err): continuation.resume(throwing: err)
+                }
+            }
+
             self.connectionContinuation = continuation
             let task = session.webSocketTask(with: url)
             self.webSocketTask = task
             task.resume()
 
             sendRegisterMessage(task: task)
-            listenForMainMessages(task: task, sessionId: connectionSessionId)
+            listenForMainMessages(task: task, sessionId: currentSessionId)
 
             Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
-                if let cont = self.connectionContinuation {
-                    self.connectionContinuation = nil
-                    cont.resume(throwing: URLError(.timedOut))
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if !finished, self.connectionSessionId == currentSessionId {
+                    task.cancel(with: .normalClosure, reason: nil)
+                    finish(.failure(URLError(.timedOut)))
                 }
             }
         }
@@ -231,6 +249,7 @@ public class LgWebOsController: ObservableObject, ITvController {
                     try await self.performConnection(ipAddress: ip)
                 }
             } catch {
+                guard self.connectionSessionId == sessionId else { return }
                 ConnectionLogStore.shared.addLog("LGTV: Auto-reconnect failed after 5 attempts: \(error.localizedDescription)")
                 self.connectionState = .error(message: "Connection failed after 5 attempts")
                 self.feedbackMessage = "Connection failed"
@@ -254,21 +273,22 @@ public class LgWebOsController: ObservableObject, ITvController {
                 case .success(let message):
                     switch message {
                     case .string(let text):
-                        self.handleMainMessage(text, task: task)
+                        self.handleMainMessage(text, task: task, sessionId: sessionId)
                     default:
                         break
                     }
-                    if case .connected = self.connectionState {
-                        self.listenForMainMessages(task: task, sessionId: sessionId)
-                    }
+                    // Always continue reading socket until error or session change
+                    self.listenForMainMessages(task: task, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("LGTV: WebSocket error: \(error.localizedDescription)")
+                    if !self.isConnectedOnce {
+                        if let cont = self.connectionContinuation {
+                            self.connectionContinuation = nil
+                            cont.resume(throwing: error)
+                        }
+                    }
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
-                    if let cont = self.connectionContinuation {
-                        self.connectionContinuation = nil
-                        cont.resume(throwing: error)
-                    }
                     self.handleConnectionLoss()
                 @unknown default:
                     break
@@ -277,7 +297,7 @@ public class LgWebOsController: ObservableObject, ITvController {
         }
     }
 
-    private func handleMainMessage(_ text: String, task: URLSessionWebSocketTask) {
+    private func handleMainMessage(_ text: String, task: URLSessionWebSocketTask, sessionId: UUID) {
         guard let data = text.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = json["type"] as? String else {

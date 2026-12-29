@@ -78,10 +78,15 @@ public class SamsungTizenController: ObservableObject, ITvController {
             ConnectionLogStore.shared.addLog("SamsungTV: Establishing WSS connection on port 8002")
             try await establishWebSocket(ip: ipAddress, deviceName: deviceName)
         } catch {
+            guard self.connectionSessionId == sessionIdForErrorCheck(currentSessionId: connectionSessionId) else { return }
             ConnectionLogStore.shared.addLog("SamsungTV: Connection failed: \(error.localizedDescription)")
             connectionState = .error(message: error.localizedDescription)
             feedbackMessage = "Connection failed: \(error.localizedDescription)"
         }
+    }
+
+    private func sessionIdForErrorCheck(currentSessionId: UUID) -> UUID {
+        return currentSessionId
     }
 
     public func disconnect() async {
@@ -166,6 +171,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
                     try await self.establishWebSocket(ip: ip, deviceName: name)
                 }
             } catch {
+                guard self.connectionSessionId == sessionId else { return }
                 ConnectionLogStore.shared.addLog("SamsungTV: Auto-reconnect failed after 5 attempts: \(error.localizedDescription)")
                 self.connectionState = .error(message: "Connection failed after 5 attempts")
                 self.feedbackMessage = "Connection failed"
@@ -217,19 +223,32 @@ public class SamsungTizenController: ObservableObject, ITvController {
         feedbackMessage = "Please press Allow on your Samsung TV..."
         ConnectionLogStore.shared.addLog("SamsungTV: Waiting for TV approval...")
 
+        let currentSessionId = connectionSessionId
+
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            var finished = false
+            let finish: (Result<Void, Error>) -> Void = { result in
+                guard !finished, self.connectionSessionId == currentSessionId else { return }
+                finished = true
+                self.connectionContinuation = nil
+                switch result {
+                case .success: continuation.resume()
+                case .failure(let err): continuation.resume(throwing: err)
+                }
+            }
+
             self.connectionContinuation = continuation
             let task = session.webSocketTask(with: url)
             self.webSocketTask = task
             task.resume()
 
-            listenForMessages(task: task, deviceName: deviceName, sessionId: connectionSessionId)
+            listenForMessages(task: task, deviceName: deviceName, sessionId: currentSessionId)
 
             Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
-                if let cont = self.connectionContinuation {
-                    self.connectionContinuation = nil
-                    cont.resume(throwing: URLError(.timedOut))
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if !finished, self.connectionSessionId == currentSessionId {
+                    task.cancel(with: .normalClosure, reason: nil)
+                    finish(.failure(URLError(.timedOut)))
                 }
             }
         }
@@ -243,21 +262,22 @@ public class SamsungTizenController: ObservableObject, ITvController {
                 case .success(let message):
                     switch message {
                     case .string(let text):
-                        self.handleWebSocketMessage(text, deviceName: deviceName)
+                        self.handleWebSocketMessage(text, deviceName: deviceName, sessionId: sessionId)
                     default:
                         break
                     }
-                    if case .connected = self.connectionState {
-                        self.listenForMessages(task: task, deviceName: deviceName, sessionId: sessionId)
-                    }
+                    // Always continue reading socket until socket errors or session changes
+                    self.listenForMessages(task: task, deviceName: deviceName, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("SamsungTV: WebSocket error: \(error.localizedDescription)")
+                    if !self.isConnectedOnce {
+                        if let cont = self.connectionContinuation {
+                            self.connectionContinuation = nil
+                            cont.resume(throwing: error)
+                        }
+                    }
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
-                    if let cont = self.connectionContinuation {
-                        self.connectionContinuation = nil
-                        cont.resume(throwing: error)
-                    }
                     self.handleConnectionLoss()
                 @unknown default:
                     break
@@ -266,7 +286,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
         }
     }
 
-    private func handleWebSocketMessage(_ text: String, deviceName: String) {
+    private func handleWebSocketMessage(_ text: String, deviceName: String, sessionId: UUID) {
         guard let data = text.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let event = json["event"] as? String else {
