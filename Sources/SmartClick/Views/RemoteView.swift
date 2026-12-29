@@ -137,7 +137,7 @@ struct RemoteView<T: ITvController>: View {
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
                     Button("Connect") {
-                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
+                        connectOrUpdate()
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -148,7 +148,7 @@ struct RemoteView<T: ITvController>: View {
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
                     Button("Retry") {
-                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
+                        connectOrUpdate()
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -324,6 +324,16 @@ struct RemoteView<T: ITvController>: View {
                 .background(Color.secondary.opacity(0.15))
                 .cornerRadius(14)
             }
+        }
+    }
+
+    private func connectOrUpdate() {
+        let store = TvDeviceStore.shared
+        let active = store.devices.first(where: { $0.isActive }) ?? store.devices.first
+        if active?.ipAddress == ipInput {
+            Task { await controller.connect(ipAddress: ipInput) }
+        } else {
+            store.updateActiveDeviceIp(ipInput)
         }
     }
 

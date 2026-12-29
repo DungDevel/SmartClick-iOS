@@ -259,9 +259,7 @@ public class LgWebOsController: ObservableObject, ITvController {
                     self.listenForMainMessages(task: task, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("LGTV: WebSocket error: \(error.localizedDescription)")
-                    if !self.isConnectedOnce {
-                        self.connectionAttempt?.finish(throwing: error)
-                    }
+                    self.connectionAttempt?.finish(throwing: error)
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
                     self.handleConnectionLoss()

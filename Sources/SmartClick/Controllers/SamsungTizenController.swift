@@ -249,9 +249,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
                     self.listenForMessages(task: task, deviceName: deviceName, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("SamsungTV: WebSocket error: \(error.localizedDescription)")
-                    if !self.isConnectedOnce {
-                        self.connectionAttempt?.finish(throwing: error)
-                    }
+                    self.connectionAttempt?.finish(throwing: error)
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
                     self.handleConnectionLoss()
