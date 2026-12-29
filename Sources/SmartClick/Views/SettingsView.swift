@@ -1,26 +1,97 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
 struct SettingsView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @AppStorage("isDarkMode") private var isDarkMode: Bool = false
-    @State private var isPremium: Bool = false
+    @AppStorage("isLoggedIn") private var isLoggedIn: Bool = true
+    @AppStorage("isPremium") private var isPremium: Bool = false
+    @State private var showPaywall: Bool = false
+    @State private var showAddTvSheet: Bool = false
+    @State private var newTvName: String = ""
+    @State private var newTvIp: String = ""
+    @State private var newTvProtocol: String = "samsung"
+    @State private var alertMessage: String? = nil
+
+    @State private var savedDevices: [SavedTvDevice] = [
+        SavedTvDevice(name: "Living Room Samsung", ipAddress: "192.168.1.50", protocolType: "samsung", isActive: true)
+    ]
 
     var body: some View {
         NavigationView {
             List {
-                Section {
-                    HStack {
-                        Image(systemName: "megaphone.fill")
-                            .foregroundColor(.accentColor)
-                        Text("Ad Banner (Settings)")
-                            .font(.caption)
+                Section(header: Text("Language")) {
+                    Picker("App Language", selection: $localization.currentLanguage) {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Text(lang.displayName).tag(lang)
+                        }
+                    }
+                }
+
+                Section(header: HStack {
+                    Text(localization.localized("saved_tvs"))
+                    Spacer()
+                    Button(action: {
+                        if !isPremium && savedDevices.count >= 1 {
+                            showPaywall = true
+                        } else {
+                            showAddTvSheet = true
+                        }
+                    }) {
+                        Image(systemName: "plus.circle.fill")
+                    }
+                }) {
+                    if savedDevices.isEmpty {
+                        Text("No saved TVs. Tap + to add one.")
                             .foregroundColor(.secondary)
-                        Spacer()
-                        Text("Ad")
-                            .font(.caption2)
-                            .padding(4)
-                            .background(Color.secondary.opacity(0.2))
-                            .cornerRadius(4)
+                    } else {
+                        ForEach($savedDevices) { $device in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(device.name)
+                                        .fontWeight(.semibold)
+                                    Text("\(device.protocolType.uppercased()) · \(device.ipAddress)")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if device.isActive {
+                                    Text("Active")
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.green.opacity(0.2))
+                                        .foregroundColor(.green)
+                                        .cornerRadius(4)
+                                }
+                                Button(action: {
+                                    for i in 0..<savedDevices.count {
+                                        savedDevices[i].isActive = (savedDevices[i].id == device.id)
+                                    }
+                                }) {
+                                    Image(systemName: device.isActive ? "checkmark.circle.fill" : "circle")
+                                        .foregroundColor(device.isActive ? .accentColor : .secondary)
+                                }
+                            }
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    if device.protocolType == "samsung" {
+                                        KeychainHelper.shared.delete(key: "samsung_token")
+                                        KeychainHelper.shared.delete(key: "samsung_cert_sha256")
+                                    } else {
+                                        KeychainHelper.shared.delete(key: "lg_client_key")
+                                        KeychainHelper.shared.delete(key: "lg_cert_sha256")
+                                    }
+                                    savedDevices.removeAll { $0.id == device.id }
+                                    if !savedDevices.isEmpty, savedDevices.allSatisfy({ !$0.isActive }) {
+                                        savedDevices[0].isActive = true
+                                    }
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -29,10 +100,10 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Upgrade to Premium ⭐")
                                 .font(.headline)
-                            Text("Unlimited devices, voice commands, no ads")
+                            Text(localization.localized("premium_required"))
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
-                            Button(action: { isPremium = true }) {
+                            Button(action: { showPaywall = true }) {
                                 Text("Upgrade Now")
                                     .font(.subheadline.bold())
                                     .frame(maxWidth: .infinity)
@@ -43,65 +114,89 @@ struct SettingsView: View {
                             }
                             .padding(.top, 4)
                         }
-                        .padding(.vertical, 4)
                     }
                 }
 
-                Section(header: Text("Account Information")) {
+                Section(header: Text("Account")) {
                     HStack {
                         Image(systemName: "person.circle.fill")
                             .font(.title2)
                         VStack(alignment: .leading) {
-                            Text("Nguyen Chi Dan")
+                            Text("Guest User")
                                 .fontWeight(.semibold)
-                            Text(isPremium ? "Premium member" : "Free member")
+                            Text(isPremium ? "Pro Member" : "Free Member")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
                         Spacer()
-                        Text("PRO")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(isPremium ? Color.orange : Color.gray)
-                            .foregroundColor(.white)
-                            .cornerRadius(4)
                     }
-                    Button("Sign in with Apple", action: {})
-                    Button("Delete Account", role: .destructive, action: {})
+                    Button("Sign in with Apple", action: {
+                        alertMessage = localization.localized("not_supported")
+                    })
+                    Button("Delete Account", role: .destructive, action: {
+                        isLoggedIn = false
+                    })
                 }
 
-                Section(header: Text("Appearance & Preferences")) {
+                Section(header: Text("Appearance")) {
                     Toggle(isOn: $isDarkMode) {
                         Label("Dark Mode", systemImage: "moon.fill")
                     }
-                    HStack {
-                        Label("App Language", systemImage: "globe")
-                        Spacer()
-                        Text("English")
-                            .foregroundColor(.secondary)
-                    }
-                    HStack {
-                        Label("Haptic Feedback", systemImage: "iphone.radiowaves.left.and.right")
-                        Spacer()
-                        Text("SpringField")
-                            .foregroundColor(.secondary)
-                    }
-                }
-
-                Section(header: Text("About")) {
-                    NavigationLink("Privacy Policy", destination: Text("Privacy Policy Content").padding())
-                    NavigationLink("Terms & Conditions", destination: Text("Terms & Conditions Content").padding())
-                    HStack {
-                        Text("Version")
-                        Spacer()
-                        Text("SmartClick v2.0.0 · © 2026")
-                            .foregroundColor(.secondary)
-                    }
                 }
             }
-            .navigationTitle("Settings")
+            .navigationTitle(localization.localized("settings"))
+            .sheet(isPresented: $showPaywall) {
+                PaywallView(isPremium: $isPremium)
+            }
+            .sheet(isPresented: $showAddTvSheet) {
+                VStack(spacing: 20) {
+                    Text("Add Smart TV")
+                        .font(.title3.bold())
+                    TextField("TV Name (e.g. Living Room TV)", text: $newTvName)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .padding(.horizontal)
+                    TextField("IP Address (e.g. 192.168.1.50)", text: $newTvIp)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .keyboardType(.decimalPad)
+                        .padding(.horizontal)
+                    Picker("Protocol", selection: $newTvProtocol) {
+                        Text("Samsung Tizen").tag("samsung")
+                        Text("LG webOS").tag("lg")
+                    }
+                    .pickerStyle(SegmentedPickerStyle())
+                    .padding(.horizontal)
+
+                    Button("Save TV") {
+                        if !newTvName.isEmpty && !newTvIp.isEmpty {
+                            let newDev = SavedTvDevice(name: newTvName, ipAddress: newTvIp, protocolType: newTvProtocol, isActive: savedDevices.isEmpty)
+                            savedDevices.append(newDev)
+                            newTvName = ""
+                            newTvIp = ""
+                            showAddTvSheet = false
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding()
+
+                    Button("Cancel") {
+                        showAddTvSheet = false
+                    }
+                    .foregroundColor(.secondary)
+                }
+                .padding()
+            }
+            .alert(item: Binding<AlertItem?>(
+                get: { alertMessage.map { AlertItem(message: $0) } },
+                set: { _ in alertMessage = nil }
+            )) { item in
+                Alert(title: Text("Notice"), message: Text(item.message), dismissButton: .default(Text("OK")))
+            }
         }
     }
+}
+
+struct AlertItem: Identifiable {
+    let id = UUID()
+    let message: String
 }
 #endif
