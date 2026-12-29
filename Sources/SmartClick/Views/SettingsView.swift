@@ -229,8 +229,6 @@ struct SettingsView: View {
                     }
                     renamingDevice = nil
                 }
-            } message: {
-                Text(localization.localized("select_tv_brand"))
             }
             .alert(item: Binding<AlertItem?>(
                 get: { alertMessage.map { AlertItem(message: $0) } },
