@@ -473,5 +473,10 @@
   "billing_not_supported_release": "Billing is not supported yet",
   "subscribe_weekly": "Subscribe Weekly",
   "subscribe_annual": "Subscribe Annual",
-  "get_lifetime_access": "Get Lifetime Access"
+  "get_lifetime_access": "Get Lifetime Access",
+  "continue_with_apple": "Continue with Apple",
+  "mode_sign_in": "Sign In",
+  "mode_sign_up": "Sign Up",
+  "mode_forgot_password": "Forgot Password?",
+  "send_reset_link": "Send Reset Link"
 }

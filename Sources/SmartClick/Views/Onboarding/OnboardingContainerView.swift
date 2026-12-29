@@ -6,7 +6,7 @@ struct OnboardingContainerView: View {
     @State private var showSplash = true
     @State private var step = 0
     @State private var selectedBrand = "samsung"
-    @State private var ipAddress = "192.168.1.50"
+    @State private var ipAddress = ""
     @AppStorage("isLoggedIn") private var isLoggedIn = false
 
     var body: some View {

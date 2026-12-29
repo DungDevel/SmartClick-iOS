@@ -471,5 +471,10 @@
   "billing_not_supported_release": "Chưa hỗ trợ thanh toán",
   "subscribe_weekly": "Đăng ký gói tuần",
   "subscribe_annual": "Đăng ký gói năm",
-  "get_lifetime_access": "Mua gói vĩnh viễn"
+  "get_lifetime_access": "Mua gói vĩnh viễn",
+  "continue_with_apple": "Tiếp tục với Apple",
+  "mode_sign_in": "Đăng nhập",
+  "mode_sign_up": "Đăng ký",
+  "mode_forgot_password": "Quên mật khẩu?",
+  "send_reset_link": "Gửi liên kết đặt lại"
 }

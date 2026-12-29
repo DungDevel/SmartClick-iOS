@@ -20,6 +20,7 @@ wsl -d Ubuntu -- bash -lc "cd /mnt/e/smartclick/ios/SmartClick && swift test && 
 - **Mục 2 (Kết nối và thử lại)**: `RetryManager` và cơ chế thử lại (tối đa 5 lần khi rớt kết nối sau khi đã kết nối thành công, không thử lại khi ngắt thủ công hoặc từ chối ghép nối, bỏ qua sự kiện socket cũ). (Đã xong)
 - **Mục 3 (channels.json)**: Đọc qua `Bundle.module`, test kiểm tra đủ 9 app. (Đã xong)
 - **Mục 4 (Quyết định thiết kế)**: Bỏ chú thích voice commands ở Paywall, bỏ nhãn Connected và placeholder SpringField ở Settings, thêm toggle Haptic Feedback (lưu qua `@AppStorage`, rung thực tế cần thiết bị phần cứng iOS). (Đã xong)
+- **Đăng nhập**: Đăng nhập mới là giao diện; khi làm thật phải có Sign in with Apple và Xóa tài khoản. (Đã ghi nhận)
 - **Paywall**: Giá trong Paywall là giá tạm (temporary pricing); chưa tích hợp StoreKit. (Đã ghi nhận)
 - **Roku / ECP**: Roku chưa thử TV thật; cần leader duyệt chính sách ECP.
 - **Quản lý tài khoản**: Nút "Xóa tài khoản" (Delete Account) đã tạm ẩn do chưa có đăng nhập tài khoản thật — bắt buộc phải triển khai lại khi có đăng nhập thật. (Đã ghi nhận)
