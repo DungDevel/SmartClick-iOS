@@ -9,13 +9,7 @@ public struct VoiceSearchView<T: ITvController>: View {
     @ObservedObject var localization = LocalizationManager.shared
     @Environment(\.presentationMode) var presentationMode
 
-    public enum VoiceState {
-        case listening
-        case processing
-        case result
-    }
-
-    @State private var state: VoiceState = .listening
+    @State private var state: VoiceCommandSession.State = .listening
     @State private var recognizedText: String = ""
     @State private var feedbackMessage: String = ""
     @State private var permissionDenied: Bool = false
@@ -25,6 +19,7 @@ public struct VoiceSearchView<T: ITvController>: View {
     @State private var speechRecognizer: SFSpeechRecognizer?
     @State private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     @State private var recognitionTask: SFSpeechRecognitionTask?
+    @State private var session = VoiceCommandSession()
 
     public init(controller: T) {
         self.controller = controller
@@ -35,6 +30,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             HStack {
                 Spacer()
                 Button(action: {
+                    session.closeSession()
                     stopRecording()
                     presentationMode.wrappedValue.dismiss()
                 }) {
@@ -125,7 +121,22 @@ public struct VoiceSearchView<T: ITvController>: View {
                     }
                 }
 
-                if state == .result {
+                if case .listening = state {
+                    Button(action: {
+                        session.userTappedDone()
+                    }) {
+                        Text(localization.currentLanguage == .vietnamese ? "Xong" : "Done")
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 10)
+                            .background(Color.accentColor)
+                            .foregroundColor(.white)
+                            .cornerRadius(10)
+                    }
+                    .padding(.top, 10)
+                }
+
+                if case .result = state {
                     Button(localization.localized("try_again")) {
                         startListening()
                     }
@@ -138,9 +149,11 @@ public struct VoiceSearchView<T: ITvController>: View {
         }
         .navigationTitle(localization.localized("voice_search"))
         .onAppear {
+            setupSessionCallbacks()
             setupAndStart()
         }
         .onDisappear {
+            session.closeSession()
             stopRecording()
         }
     }
@@ -153,6 +166,34 @@ public struct VoiceSearchView<T: ITvController>: View {
             return localization.localized("voice_sheet_processing")
         case .result:
             return localization.localized("voice_sheet_done")
+        case .error(let msg):
+            return msg
+        }
+    }
+
+    private func setupSessionCallbacks() {
+        session.onStateChanged = { newState in
+            Task { @MainActor in
+                self.state = newState
+            }
+        }
+
+        session.onStopAudio = {
+            Task { @MainActor in
+                stopAudioEngineOnly()
+            }
+        }
+
+        session.onEndAudio = {
+            Task { @MainActor in
+                recognitionRequest?.endAudio()
+            }
+        }
+
+        session.onSendCommand = { intent in
+            Task { @MainActor in
+                await executeIntent(intent)
+            }
         }
     }
 
@@ -206,6 +247,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         state = .listening
         recognizedText = ""
         feedbackMessage = ""
+        session.startSession()
 
         let audioSession = AVAudioSession.sharedInstance()
         do {
@@ -229,12 +271,14 @@ public struct VoiceSearchView<T: ITvController>: View {
                     self.recognizedText = transcribed
                     isFinal = result.isFinal
                     if isFinal {
-                        handleFinalResult(transcribed)
+                        session.didReceiveFinalResult(transcribed)
+                    } else {
+                        session.didReceivePartialResult(transcribed)
                     }
                 }
             }
 
-            if error != nil || isFinal {
+            if error != nil {
                 stopRecording()
             }
         }
@@ -252,11 +296,15 @@ public struct VoiceSearchView<T: ITvController>: View {
         }
     }
 
-    private func stopRecording() {
+    private func stopAudioEngineOnly() {
         if audioEngine.isRunning {
             audioEngine.stop()
             audioEngine.inputNode.removeTap(onBus: 0)
         }
+    }
+
+    private func stopRecording() {
+        stopAudioEngineOnly()
         recognitionRequest?.endAudio()
         recognitionTask?.cancel()
         recognitionRequest = nil
@@ -266,73 +314,49 @@ public struct VoiceSearchView<T: ITvController>: View {
         try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private func handleFinalResult(_ text: String) {
-        state = .processing
-        recognizedText = text
-
+    private func executeIntent(_ intent: VoiceIntent) async {
         guard case .connected = controller.connectionState else {
-            state = .result
             feedbackMessage = localization.localized("command_not_connected")
             return
         }
 
-        let langCode = localization.currentLanguage.rawValue
-        let intent = IntentParser.parse(text, language: langCode)
-
-        Task {
-            await executeIntent(intent)
-        }
-    }
-
-    private func executeIntent(_ intent: VoiceIntent) async {
         switch intent {
         case .volumeUp:
             await controller.sendCommand(.volumeUp)
-            state = .result
             feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
         case .volumeDown:
             await controller.sendCommand(.volumeDown)
-            state = .result
             feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
         case .mute:
             await controller.sendCommand(.mute)
-            state = .result
             feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
         case .home:
             await controller.sendCommand(.home)
-            state = .result
             feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
         case .channelUp:
             await controller.sendCommand(.channelUp)
-            state = .result
             feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
         case .channelDown:
             await controller.sendCommand(.channelDown)
-            state = .result
             feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
-        case .openApp(let appName):
+        case .openApp(let appId):
             if controller is SamsungTizenController {
-                state = .result
                 feedbackMessage = localization.localized("command_not_supported")
             } else if let lgCtrl = controller as? LgWebOsController {
                 let apps = ChannelCatalog.loadChannels()
                 let matched = apps.first { app in
-                    app.name.lowercased().contains(appName.lowercased()) || app.appId.lowercased() == appName.lowercased()
+                    app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
                 }
                 if let app = matched, let lgId = app.protocolIds["lgwebos"] {
                     let success = await lgCtrl.launchApp(appId: lgId)
-                    state = .result
                     feedbackMessage = success ? localization.localized("channels_app_launch_success") : localization.localized("channels_app_launch_failed")
                 } else {
-                    state = .result
                     feedbackMessage = localization.localized("channels_app_launch_failed")
                 }
             } else {
-                state = .result
                 feedbackMessage = localization.localized("command_not_supported")
             }
         case .unknown:
-            state = .result
             feedbackMessage = localization.localized("voice_unrecognized")
         }
     }
