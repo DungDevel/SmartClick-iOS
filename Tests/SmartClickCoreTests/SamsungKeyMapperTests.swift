@@ -1,0 +1,20 @@
+import XCTest
+@testable import SmartClickCore
+
+final class SamsungKeyMapperTests: XCTestCase {
+    func testKeyMapping() {
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.power), "KEY_POWER")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.volumeUp), "KEY_VOLUP")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.dPadUp), "KEY_UP")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.ok), "KEY_ENTER")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.numpad(5)), "KEY_5")
+        XCTAssertNil(SamsungKeyMapper.mapCommand(.delete))
+    }
+
+    func testMessageBuilder() {
+        let msg = SamsungMessageBuilder.buildKeyCommand(key: "KEY_ENTER")
+        XCTAssertNotNil(msg)
+        XCTAssertTrue(msg!.contains("KEY_ENTER"))
+        XCTAssertTrue(msg!.contains("ms.remote.control"))
+    }
+}

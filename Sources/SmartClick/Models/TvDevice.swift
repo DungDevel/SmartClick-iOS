@@ -13,11 +13,3 @@ public struct TvDevice: Identifiable, Hashable, Sendable {
         isConnected: true
     )
 }
-
-public enum RemoteInputMode: String, CaseIterable, Identifiable, Sendable {
-    case dpad = "D-Pad"
-    case touchpad = "Touchpad"
-    case numpad = "Numpad"
-
-    public var id: String { rawValue }
-}

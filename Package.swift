@@ -9,16 +9,26 @@ let package = Package(
         .macOS(.v14),
     ],
     products: [
-        // An xtool project should contain exactly one library product,
-        // representing the main app.
         .library(
             name: "SmartClick",
             targets: ["SmartClick"]
         ),
+        .library(
+            name: "SmartClickCore",
+            targets: ["SmartClickCore"]
+        ),
     ],
     targets: [
         .target(
-            name: "SmartClick"
+            name: "SmartClickCore"
+        ),
+        .testTarget(
+            name: "SmartClickCoreTests",
+            dependencies: ["SmartClickCore"]
+        ),
+        .target(
+            name: "SmartClick",
+            dependencies: ["SmartClickCore"]
         ),
     ]
 )

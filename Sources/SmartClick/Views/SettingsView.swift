@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 
 struct SettingsView: View {
@@ -7,7 +8,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             List {
-                // Banner Ad Placeholder in Settings as per Figma
                 Section {
                     HStack {
                         Image(systemName: "megaphone.fill")
@@ -24,7 +24,6 @@ struct SettingsView: View {
                     }
                 }
 
-                // Premium Upgrade section (hidden if premium)
                 if !isPremium {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
@@ -48,7 +47,6 @@ struct SettingsView: View {
                     }
                 }
 
-                // Account Information
                 Section(header: Text("Account Information")) {
                     HStack {
                         Image(systemName: "person.circle.fill")
@@ -73,7 +71,6 @@ struct SettingsView: View {
                     Button("Delete Account", role: .destructive, action: {})
                 }
 
-                // Appearance & Settings
                 Section(header: Text("Appearance & Preferences")) {
                     Toggle(isOn: $isDarkMode) {
                         Label("Dark Mode", systemImage: "moon.fill")
@@ -92,7 +89,6 @@ struct SettingsView: View {
                     }
                 }
 
-                // Legal & About
                 Section(header: Text("About")) {
                     NavigationLink("Privacy Policy", destination: Text("Privacy Policy Content").padding())
                     NavigationLink("Terms & Conditions", destination: Text("Terms & Conditions Content").padding())
@@ -108,3 +104,4 @@ struct SettingsView: View {
         }
     }
 }
+#endif

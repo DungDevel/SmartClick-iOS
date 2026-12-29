@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 
 struct AppsView: View {
@@ -28,7 +29,6 @@ struct AppsView: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Banner Ad Placeholder (as per Figma notes for static screens like Apps & Channels)
                     HStack {
                         Image(systemName: "megaphone.fill")
                             .foregroundColor(.accentColor)
@@ -46,7 +46,6 @@ struct AppsView: View {
                     .background(Color.secondary.opacity(0.1))
                     .cornerRadius(12)
 
-                    // Your TV's installed apps section
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Text("Your TV's installed apps")
@@ -82,7 +81,6 @@ struct AppsView: View {
 
                     Divider()
 
-                    // Channels section
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Channels")
                             .font(.headline)
@@ -119,3 +117,4 @@ struct AppsView: View {
         }
     }
 }
+#endif

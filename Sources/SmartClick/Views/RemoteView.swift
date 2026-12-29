@@ -1,35 +1,17 @@
+#if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
-struct RemoteView: View {
-    @ObservedObject var controller: FakeTvController
+struct RemoteView<T: ITvController>: View {
+    @ObservedObject var controller: T
+    @State private var ipInput: String = "192.168.1.50"
 
     var body: some View {
         VStack(spacing: 16) {
-            // Connected Device Status Banner
-            HStack {
-                Circle()
-                    .fill(controller.powerState ? Color.green : Color.gray)
-                    .frame(width: 10, height: 10)
-                Text("\(controller.currentDevice.name) · Connected")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                Spacer()
-                Button(action: {
-                    controller.powerState.toggle()
-                    controller.sendCommand(controller.powerState ? "Power On" : "Power Off")
-                }) {
-                    Image(systemName: "power")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(controller.powerState ? .red : .secondary)
-                        .padding(8)
-                        .background(Color.secondary.opacity(0.15))
-                        .clipShape(Circle())
-                }
-            }
-            .padding(.horizontal)
-            .padding(.top, 8)
+            // Connection Status & Manual IP Input Banner
+            connectionHeader
 
-            // Mode Selector Segmented Control
+            // Mode Selector Segmented Control (only when connected or interactive)
             Picker("Input Mode", selection: $controller.inputMode) {
                 ForEach(RemoteInputMode.allCases) { mode in
                     Text(mode.rawValue).tag(mode)
@@ -61,7 +43,7 @@ struct RemoteView: View {
                         numpadContent
                     }
 
-                    // Extra Utility Buttons (Delete, Shot, Config, Voice Search)
+                    // Extra Utility Buttons
                     utilityButtonsGrid
                 }
                 .padding(.horizontal)
@@ -72,49 +54,118 @@ struct RemoteView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var connectionHeader: some View {
+        VStack(spacing: 8) {
+            HStack {
+                switch controller.connectionState {
+                case .connected(let name):
+                    Circle().fill(Color.green).frame(width: 10, height: 10)
+                    Text("\(name) · Connected")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                    Spacer()
+                    Button("Disconnect") {
+                        Task { await controller.disconnect() }
+                    }
+                    .font(.caption)
+                    .buttonStyle(.bordered)
+
+                case .connecting:
+                    ProgressView().scaleEffect(0.8)
+                    Text("Connecting...")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Spacer()
+
+                case .waitingForApproval:
+                    ProgressView().scaleEffect(0.8)
+                    Text("Approve on TV...")
+                        .font(.subheadline)
+                        .foregroundColor(.orange)
+                    Spacer()
+
+                case .error(let msg):
+                    Circle().fill(Color.red).frame(width: 10, height: 10)
+                    Text("Error: \(msg)")
+                        .font(.caption)
+                        .foregroundColor(.red)
+                    Spacer()
+
+                case .disconnected:
+                    Circle().fill(Color.gray).frame(width: 10, height: 10)
+                    Text("Disconnected")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                }
+            }
+            .padding(.horizontal)
+
+            // Manual IP Input if disconnected or error
+            if case .disconnected = controller.connectionState {
+                HStack(spacing: 10) {
+                    TextField("TV IP Address", text: $ipInput)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .keyboardType(.decimalPad)
+                    Button("Connect") {
+                        Task { await controller.connect(ipAddress: ipInput) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding(.horizontal)
+            } else if case .error = controller.connectionState {
+                HStack(spacing: 10) {
+                    TextField("TV IP Address", text: $ipInput)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .keyboardType(.decimalPad)
+                    Button("Retry") {
+                        Task { await controller.connect(ipAddress: ipInput) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding(.horizontal)
+            }
+        }
+        .padding(.top, 8)
+    }
+
     // MARK: - D-Pad Mode Content
     private var dpadContent: some View {
         VStack(spacing: 20) {
-            // D-Pad Ring
             ZStack {
                 Circle()
                     .fill(Color.secondary.opacity(0.1))
                     .frame(width: 220, height: 220)
 
-                // Up
-                Button(action: { controller.sendCommand("Up") }) {
+                Button(action: { send(.dPadUp) }) {
                     Image(systemName: "chevron.up")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 110, y: 35)
 
-                // Down
-                Button(action: { controller.sendCommand("Down") }) {
+                Button(action: { send(.dPadDown) }) {
                     Image(systemName: "chevron.down")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 110, y: 185)
 
-                // Left
-                Button(action: { controller.sendCommand("Left") }) {
+                Button(action: { send(.dPadLeft) }) {
                     Image(systemName: "chevron.left")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 35, y: 110)
 
-                // Right
-                Button(action: { controller.sendCommand("Right") }) {
+                Button(action: { send(.dPadRight) }) {
                     Image(systemName: "chevron.right")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 185, y: 110)
 
-                // OK Center Button
-                Button(action: { controller.sendCommand("OK") }) {
+                Button(action: { send(.ok) }) {
                     Text("OK")
                         .font(.headline.bold())
                         .foregroundColor(.white)
@@ -127,49 +178,28 @@ struct RemoteView: View {
             }
             .frame(width: 220, height: 220)
 
-            // Primary control buttons (Back, Home, Menu)
             HStack(spacing: 30) {
-                remoteButton(icon: "arrow.uturn.backward", title: "Back") {
-                    controller.sendCommand("Back")
-                }
-                remoteButton(icon: "house.fill", title: "Home") {
-                    controller.sendCommand("Home")
-                }
-                remoteButton(icon: "gearshape.fill", title: "Menu") {
-                    controller.sendCommand("Menu")
-                }
+                remoteButton(icon: "arrow.uturn.backward", title: "Back") { send(.back) }
+                remoteButton(icon: "house.fill", title: "Home") { send(.home) }
+                remoteButton(icon: "gearshape.fill", title: "Menu") { send(.menu) }
             }
 
-            // Volume & Channel controls
             HStack(spacing: 40) {
                 VStack(spacing: 12) {
-                    remoteButton(icon: "speaker.plus.fill", title: "Vol +") {
-                        controller.adjustVolume(delta: 2)
-                    }
-                    Text("VOL")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                    remoteButton(icon: "speaker.minus.fill", title: "Vol -") {
-                        controller.adjustVolume(delta: -2)
-                    }
+                    remoteButton(icon: "speaker.plus.fill", title: "Vol +") { send(.volumeUp) }
+                    Text("VOL").font(.caption2).foregroundColor(.secondary)
+                    remoteButton(icon: "speaker.minus.fill", title: "Vol -") { send(.volumeDown) }
                 }
 
                 VStack(spacing: 12) {
-                    remoteButton(icon: "chevron.up.chevron.down", title: "Ch +") {
-                        controller.sendCommand("Channel Up")
-                    }
-                    Text("CH")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                    remoteButton(icon: "chevron.down.chevron.up", title: "Ch -") {
-                        controller.sendCommand("Channel Down")
-                    }
+                    remoteButton(icon: "chevron.up.chevron.down", title: "Ch +") { send(.channelUp) }
+                    Text("CH").font(.caption2).foregroundColor(.secondary)
+                    remoteButton(icon: "chevron.down.chevron.up", title: "Ch -") { send(.channelDown) }
                 }
             }
         }
     }
 
-    // MARK: - Touchpad Mode Content
     private var touchpadContent: some View {
         VStack(spacing: 20) {
             ZStack {
@@ -190,26 +220,18 @@ struct RemoteView: View {
                 DragGesture(minimumDistance: 10)
                     .onEnded { value in
                         if abs(value.translation.width) > abs(value.translation.height) {
-                            if value.translation.width > 0 { controller.sendCommand("Swipe Right") }
-                            else { controller.sendCommand("Swipe Left") }
+                            if value.translation.width > 0 { send(.dPadRight) }
+                            else { send(.dPadLeft) }
                         } else {
-                            if value.translation.height > 0 { controller.sendCommand("Swipe Down") }
-                            else { controller.sendCommand("Swipe Up") }
+                            if value.translation.height > 0 { send(.dPadDown) }
+                            else { send(.dPadUp) }
                         }
                     }
             )
 
             HStack(spacing: 20) {
-                Button(action: { controller.sendCommand("Left Click") }) {
-                    Text("Left Click")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.secondary.opacity(0.15))
-                        .cornerRadius(12)
-                }
-                Button(action: { controller.sendCommand("Right Click") }) {
-                    Text("Right Click")
+                Button(action: { send(.ok) }) {
+                    Text("Tap / Select")
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()
@@ -220,7 +242,6 @@ struct RemoteView: View {
         }
     }
 
-    // MARK: - Numpad Mode Content
     private var numpadContent: some View {
         VStack(spacing: 16) {
             let rows = [
@@ -233,7 +254,15 @@ struct RemoteView: View {
             ForEach(rows, id: \.self) { row in
                 HStack(spacing: 16) {
                     ForEach(row, id: \.self) { key in
-                        Button(action: { controller.sendCommand("Key \(key)") }) {
+                        Button(action: {
+                            if let digit = Int(key) {
+                                send(.numpad(digit))
+                            } else if key == "⌫" {
+                                send(.delete)
+                            } else {
+                                send(.home)
+                            }
+                        }) {
                             Text(key)
                                 .font(.title3.bold())
                                 .frame(maxWidth: .infinity)
@@ -247,22 +276,15 @@ struct RemoteView: View {
         }
     }
 
-    // MARK: - Utility Buttons Grid (Delete, Shot, Config, Voice Search)
     private var utilityButtonsGrid: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                utilityButton(icon: "trash", title: "Delete") {
-                    controller.sendCommand("Delete")
-                }
-                utilityButton(icon: "camera", title: "Shot") {
-                    controller.sendCommand("Screenshot")
-                }
-                utilityButton(icon: "slider.horizontal.3", title: "Config") {
-                    controller.sendCommand("Config")
-                }
+                utilityButton(icon: "trash", title: "Delete") { send(.delete) }
+                utilityButton(icon: "camera", title: "Shot") { send(.screenshot) }
+                utilityButton(icon: "slider.horizontal.3", title: "Config") { send(.config) }
             }
 
-            Button(action: { controller.sendCommand("Voice Search") }) {
+            Button(action: { send(.openSearchUi) }) {
                 HStack {
                     Image(systemName: "mic.fill")
                         .foregroundColor(.red)
@@ -275,6 +297,10 @@ struct RemoteView: View {
                 .cornerRadius(14)
             }
         }
+    }
+
+    private func send(_ command: RemoteCommand) {
+        Task { await controller.sendCommand(command) }
     }
 
     private func remoteButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
@@ -306,3 +332,4 @@ struct RemoteView: View {
         }
     }
 }
+#endif

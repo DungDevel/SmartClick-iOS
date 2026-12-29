@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 
 struct CastView: View {
@@ -32,3 +33,4 @@ struct CastView: View {
         }
     }
 }
+#endif
