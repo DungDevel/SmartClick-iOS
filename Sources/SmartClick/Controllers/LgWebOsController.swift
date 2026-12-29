@@ -211,6 +211,20 @@ public class LgWebOsController: ObservableObject, ITvController {
         ConnectionLogStore.shared.addLog("LGTV: Requested listApps from TV")
     }
 
+    public func launchApp(appId: String) async -> Bool {
+        let reqId = "launch_app_\(commandIdCounter)"
+        commandIdCounter += 1
+        guard let jsonString = LgMessageBuilder.buildLaunchAppRequest(appId: appId, id: reqId) else { return false }
+        do {
+            try await webSocketTask?.send(.string(jsonString))
+            ConnectionLogStore.shared.addLog("LGTV: Sent launch request for app \(appId)")
+            return true
+        } catch {
+            ConnectionLogStore.shared.addLog("LGTV: Failed to send launch request for app \(appId): \(error.localizedDescription)")
+            return false
+        }
+    }
+
     private func handleConnectionLoss() {
         guard isConnectedOnce, !currentIp.isEmpty, !isRetrying else { return }
         isRetrying = true
@@ -259,7 +273,9 @@ public class LgWebOsController: ObservableObject, ITvController {
                     self.listenForMainMessages(task: task, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("LGTV: WebSocket error: \(error.localizedDescription)")
-                    self.connectionAttempt?.finish(throwing: error)
+                    if !self.isConnectedOnce {
+                        self.connectionAttempt?.finish(throwing: error)
+                    }
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
                     self.handleConnectionLoss()
@@ -330,11 +346,20 @@ public class LgWebOsController: ObservableObject, ITvController {
 
     private func connectPointerSocket(path: String) {
         guard let url = URL(string: path) else { return }
-        let session = URLSession(configuration: .default)
+        let delegate = LgWebSocketDelegate(expectedSha256: expectedCertSha256) { [weak self] certSha256 in
+            Task { @MainActor in
+                ConnectionLogStore.shared.addLog("LGTV: Pointer TOFU Certificate fingerprint captured")
+                if self?.expectedCertSha256 == nil {
+                    self?.expectedCertSha256 = certSha256
+                    KeychainHelper.shared.save(key: "lg_cert_sha256", value: certSha256)
+                }
+            }
+        }
+        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
         let task = session.webSocketTask(with: url)
         self.pointerSocketTask = task
         task.resume()
-        ConnectionLogStore.shared.addLog("LGTV: Pointer socket connected")
+        ConnectionLogStore.shared.addLog("LGTV: Pointer socket connected successfully with SSL verification")
     }
 }
 

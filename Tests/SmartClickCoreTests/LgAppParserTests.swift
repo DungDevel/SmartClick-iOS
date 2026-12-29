@@ -30,4 +30,10 @@ final class LgAppParserTests: XCTestCase {
         XCTAssertEqual(apps[1].appId, "netflix")
         XCTAssertEqual(apps[1].title, "Netflix")
     }
+
+    func testBuildLaunchAppRequest() {
+        let req = LgMessageBuilder.buildLaunchAppRequest(appId: "youtube.logan", id: "launch_1")
+        XCTAssertNotNil(req)
+        XCTAssertTrue(req != nil)
+    }
 }
