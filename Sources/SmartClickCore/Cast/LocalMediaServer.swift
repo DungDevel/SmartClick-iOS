@@ -90,25 +90,33 @@ public final class LocalMediaServer: @unchecked Sendable {
                 let fileAttributes = (try? FileManager.default.attributesOfItem(atPath: filePath)) ?? [:]
                 let fileSize = (fileAttributes[.size] as? Int) ?? 1024
 
-                var fileData = Data()
-                if let fileHandle = try? FileHandle(forReadingFrom: fileURL) {
-                    defer { try? fileHandle.close() }
-                    fileData = fileHandle.readData(ofLength: min(fileSize, 10 * 1024 * 1024))
-                } else {
-                    fileData = Data("Mock Video Content".utf8)
-                }
+                let rangeResponse = HttpRequestParser.makeRangeResponse(totalSize: fileSize, rangeHeader: httpRequest.rangeHeader)
 
-                let responseInfo = HttpRequestParser.makeResponse(fileData: fileData, rangeHeader: httpRequest.rangeHeader, contentType: contentType)
-
-                let headers = "HTTP/1.1 \(responseInfo.statusCode) \(responseInfo.statusMessage)\r\n" +
+                let headers = "HTTP/1.1 \(rangeResponse.statusCode) \(rangeResponse.statusMessage)\r\n" +
                               "Content-Type: \(contentType)\r\n" +
-                              "Content-Length: \(responseInfo.contentLength)\r\n" +
-                              (responseInfo.contentRange != nil ? "Content-Range: \(responseInfo.contentRange!)\r\n" : "") +
+                              "Content-Length: \(rangeResponse.contentLength)\r\n" +
+                              (rangeResponse.contentRange != nil ? "Content-Range: \(rangeResponse.contentRange!)\r\n" : "") +
                               "Accept-Ranges: bytes\r\n" +
                               "Connection: close\r\n\r\n"
 
                 var responseData = headers.data(using: .utf8)!
-                responseData.append(responseInfo.chunkData)
+
+                if let fileHandle = try? FileHandle(forReadingFrom: fileURL) {
+                    defer { try? fileHandle.close() }
+                    try? fileHandle.seek(toOffset: UInt64(rangeResponse.startOffset))
+                    var bytesRemaining = rangeResponse.contentLength
+                    let chunkSize = 64 * 1024
+
+                    while bytesRemaining > 0 {
+                        let toRead = min(bytesRemaining, chunkSize)
+                        let chunk = fileHandle.readData(ofLength: toRead)
+                        if chunk.isEmpty { break }
+                        responseData.append(chunk)
+                        bytesRemaining -= chunk.count
+                    }
+                } else {
+                    responseData.append(Data("Mock Video Content".utf8))
+                }
 
                 connection.send(content: responseData, completion: .contentProcessed({ _ in
                     connection.cancel()
@@ -134,7 +142,12 @@ public final class LocalMediaServer: @unchecked Sendable {
             let addrFamily = addr.pointee.sa_family
             if addrFamily == UInt8(AF_INET) {
                 let name = String(cString: interface.ifa_name)
-                if name != "lo" {
+                #if os(Linux)
+                let validName = (name == "en0" || name.hasPrefix("eth") || name.hasPrefix("enp"))
+                #else
+                let validName = (name == "en0")
+                #endif
+                if validName {
                     var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                     var addrCopy = addr.pointee
                     getnameinfo(&addrCopy, socklen_t(MemoryLayout<sockaddr_in>.size), &hostname, socklen_t(hostname.count), nil, socklen_t(0), NI_NUMERICHOST)

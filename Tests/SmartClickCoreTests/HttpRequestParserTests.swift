@@ -19,10 +19,12 @@ final class HttpRequestParserTests: XCTestCase {
     }
 
     func testMakeResponsePartial() {
-        let data = "Hello World Swift Testing".data(using: .utf8)!
-        let resp = HttpRequestParser.makeResponse(fileData: data, rangeHeader: "bytes=0-4", contentType: "text/plain")
+        let dataCount = 25
+        let resp = HttpRequestParser.makeRangeResponse(totalSize: dataCount, rangeHeader: "bytes=0-4")
         XCTAssertEqual(resp.statusCode, 206)
         XCTAssertEqual(resp.contentRange, "bytes 0-4/25")
-        XCTAssertEqual(String(data: resp.chunkData, encoding: .utf8), "Hello")
+        XCTAssertEqual(resp.startOffset, 0)
+        XCTAssertEqual(resp.endOffset, 4)
+        XCTAssertEqual(resp.contentLength, 5)
     }
 }

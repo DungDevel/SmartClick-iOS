@@ -11,12 +11,13 @@ public struct HttpRange: Sendable, Equatable {
     public let end: Int?
 }
 
-public struct HttpResponseRangeInfo: Sendable, Equatable {
+public struct HttpRangeResponse: Sendable, Equatable {
     public let statusCode: Int
     public let statusMessage: String
     public let contentRange: String?
     public let contentLength: Int
-    public let chunkData: Data
+    public let startOffset: Int
+    public let endOffset: Int
 }
 
 public struct HttpRequestParser {
@@ -49,20 +50,18 @@ public struct HttpRequestParser {
         return HttpRange(start: start, end: end)
     }
 
-    public static func makeResponse(fileData: Data, rangeHeader: String?, contentType: String) -> HttpResponseRangeInfo {
-        let totalSize = fileData.count
+    public static func makeRangeResponse(totalSize: Int, rangeHeader: String?) -> HttpRangeResponse {
         if let range = parseRange(rangeHeader, totalSize: totalSize) {
             let start = min(range.start, totalSize - 1)
             let end = min(range.end ?? (totalSize - 1), totalSize - 1)
-            guard start <= end else {
-                return HttpResponseRangeInfo(statusCode: 416, statusMessage: "Range Not Satisfiable", contentRange: "bytes */\(totalSize)", contentLength: 0, chunkData: Data())
+            if start > end {
+                return HttpRangeResponse(statusCode: 416, statusMessage: "Range Not Satisfiable", contentRange: "bytes */\(totalSize)", contentLength: 0, startOffset: 0, endOffset: 0)
             }
             let length = end - start + 1
-            let subData = fileData.subdata(in: start..<(start + length))
             let contentRange = "bytes \(start)-\(end)/\(totalSize)"
-            return HttpResponseRangeInfo(statusCode: 206, statusMessage: "Partial Content", contentRange: contentRange, contentLength: length, chunkData: subData)
+            return HttpRangeResponse(statusCode: 206, statusMessage: "Partial Content", contentRange: contentRange, contentLength: length, startOffset: start, endOffset: end)
         } else {
-            return HttpResponseRangeInfo(statusCode: 200, statusMessage: "OK", contentRange: nil, contentLength: totalSize, chunkData: fileData)
+            return HttpRangeResponse(statusCode: 200, statusMessage: "OK", contentRange: nil, contentLength: totalSize, startOffset: 0, endOffset: totalSize - 1)
         }
     }
 }

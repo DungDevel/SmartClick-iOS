@@ -68,7 +68,11 @@ struct CastView: View {
                     }
                 } else {
                     Button(action: {
-                        let url = LocalMediaServer.shared.startServer(filePath: selectedMediaName)
+                        guard let url = LocalMediaServer.shared.startServer(filePath: selectedMediaName) else {
+                            backgroundAlertMessage = "Hãy kết nối Wi-Fi"
+                            ConnectionLogStore.shared.addLog("Cast error: Hãy kết nối Wi-Fi")
+                            return
+                        }
                         castUrl = url
                         isCasting = true
                         backgroundAlertMessage = nil
@@ -106,11 +110,18 @@ struct CastView: View {
     }
 
     private func stopCastingSession(reason: String) {
-        LocalMediaServer.shared.stopServer()
-        isCasting = false
-        castUrl = nil
-        backgroundAlertMessage = reason
-        ConnectionLogStore.shared.addLog("Cast: \(reason)")
+        let taskID = UIApplication.shared.beginBackgroundTask {
+            // Expiration handler
+        }
+        Task { @MainActor in
+            // Send stop / close command to TV if needed before stopping server
+            LocalMediaServer.shared.stopServer()
+            isCasting = false
+            castUrl = nil
+            backgroundAlertMessage = reason
+            ConnectionLogStore.shared.addLog("Cast: \(reason)")
+            UIApplication.shared.endBackgroundTask(taskID)
+        }
     }
 }
 #endif
