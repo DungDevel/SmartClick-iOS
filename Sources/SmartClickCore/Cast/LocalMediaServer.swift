@@ -2,6 +2,11 @@ import Foundation
 #if canImport(Network)
 import Network
 #endif
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 public final class LocalMediaServer: @unchecked Sendable {
     public static let shared = LocalMediaServer()
@@ -20,6 +25,12 @@ public final class LocalMediaServer: @unchecked Sendable {
     @discardableResult
     public func startServer(filePath: String, port: UInt16 = 8080) -> String? {
         stopServer()
+
+        guard let wifiIp = getWiFiAddress() else {
+            print("LocalMediaServer error: Hãy kết nối Wi-Fi")
+            return nil
+        }
+
         self.activeFilePath = filePath
         self.randomUUID = UUID().uuidString
         self.port = port
@@ -39,7 +50,7 @@ public final class LocalMediaServer: @unchecked Sendable {
         }
         #endif
 
-        return "http://127.0.0.1:\(port)/cast/\(randomUUID)/media"
+        return "http://\(wifiIp):\(port)/cast/\(randomUUID)/media"
     }
 
     public func stopServer() {
@@ -52,8 +63,8 @@ public final class LocalMediaServer: @unchecked Sendable {
     }
 
     public func getActiveMediaUrl() -> String? {
-        guard isRunning else { return nil }
-        return "http://127.0.0.1:\(port)/cast/\(randomUUID)/media"
+        guard isRunning, let wifiIp = getWiFiAddress() else { return nil }
+        return "http://\(wifiIp):\(port)/cast/\(randomUUID)/media"
     }
 
     #if canImport(Network)
@@ -65,13 +76,39 @@ public final class LocalMediaServer: @unchecked Sendable {
                 return
             }
 
-            if requestString.contains("/cast/\(self.randomUUID)/media") {
-                let fileData = (try? Data(contentsOf: URL(fileURLWithPath: self.activeFilePath ?? ""))) ?? Data("Mock Video Content".utf8)
-                let contentType = self.activeFilePath?.hasSuffix(".mp4") == true ? "video/mp4" : "image/jpeg"
+            guard let httpRequest = HttpRequestParser.parseRequest(requestString) else {
+                let badReq = "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"
+                connection.send(content: badReq.data(using: .utf8), completion: .contentProcessed({ _ in connection.cancel() }))
+                return
+            }
 
-                let headers = "HTTP/1.1 200 OK\r\nContent-Type: \(contentType)\r\nContent-Length: \(fileData.count)\r\nConnection: close\r\n\r\n"
+            if httpRequest.path == "/cast/\(self.randomUUID)/media" {
+                let filePath = self.activeFilePath ?? ""
+                let contentType = filePath.hasSuffix(".mp4") ? "video/mp4" : "image/jpeg"
+
+                let fileURL = URL(fileURLWithPath: filePath)
+                let fileAttributes = (try? FileManager.default.attributesOfItem(atPath: filePath)) ?? [:]
+                let fileSize = (fileAttributes[.size] as? Int) ?? 1024
+
+                var fileData = Data()
+                if let fileHandle = try? FileHandle(forReadingFrom: fileURL) {
+                    defer { try? fileHandle.close() }
+                    fileData = fileHandle.readData(ofLength: min(fileSize, 10 * 1024 * 1024))
+                } else {
+                    fileData = Data("Mock Video Content".utf8)
+                }
+
+                let responseInfo = HttpRequestParser.makeResponse(fileData: fileData, rangeHeader: httpRequest.rangeHeader, contentType: contentType)
+
+                let headers = "HTTP/1.1 \(responseInfo.statusCode) \(responseInfo.statusMessage)\r\n" +
+                              "Content-Type: \(contentType)\r\n" +
+                              "Content-Length: \(responseInfo.contentLength)\r\n" +
+                              (responseInfo.contentRange != nil ? "Content-Range: \(responseInfo.contentRange!)\r\n" : "") +
+                              "Accept-Ranges: bytes\r\n" +
+                              "Connection: close\r\n\r\n"
+
                 var responseData = headers.data(using: .utf8)!
-                responseData.append(fileData)
+                responseData.append(responseInfo.chunkData)
 
                 connection.send(content: responseData, completion: .contentProcessed({ _ in
                     connection.cancel()
@@ -85,4 +122,28 @@ public final class LocalMediaServer: @unchecked Sendable {
         }
     }
     #endif
+
+    private func getWiFiAddress() -> String? {
+        var address: String?
+        var ifaddrsPtr: UnsafeMutablePointer<ifaddrs>? = nil
+        guard getifaddrs(&ifaddrsPtr) == 0 else { return nil }
+        var ptr = ifaddrsPtr
+        while ptr != nil {
+            defer { ptr = ptr?.pointee.ifa_next }
+            guard let interface = ptr?.pointee, let addr = interface.ifa_addr else { continue }
+            let addrFamily = addr.pointee.sa_family
+            if addrFamily == UInt8(AF_INET) {
+                let name = String(cString: interface.ifa_name)
+                if name != "lo" {
+                    var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                    var addrCopy = addr.pointee
+                    getnameinfo(&addrCopy, socklen_t(MemoryLayout<sockaddr_in>.size), &hostname, socklen_t(hostname.count), nil, socklen_t(0), NI_NUMERICHOST)
+                    address = String(cString: hostname)
+                    break
+                }
+            }
+        }
+        freeifaddrs(ifaddrsPtr)
+        return address
+    }
 }
