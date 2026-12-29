@@ -30,7 +30,7 @@ public struct IntentParser {
         let lower = trimmedText.lowercased()
 
         // 1. Extract Search Query / Compound Search FIRST
-        let searchKeywordsVi = ["và tìm ", " tìm ", " tìm kiếm "]
+        let searchKeywordsVi = ["và tìm kiếm ", "và tìm ", " tìm kiếm ", " tìm "]
         let searchKeywordsEn = [" and search for ", " and search ", " and find ", " search for ", " search ", " find "]
 
         var matchedSearchKeyword: String? = nil
@@ -49,6 +49,10 @@ public struct IntentParser {
                 return .unknown(text)
             }
             let appPart = String(trimmedText[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let appWords = TextNormalizer.normalize(appPart).components(separatedBy: " ")
+            if appWords.contains(where: { ["khong", "chang", "dung", "chua", "not", "dont", "never"].contains($0) }) {
+                return .unknown(text)
+            }
             let rawQuery = String(trimmedText[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
             let cleanedQuery = cleanQuery(rawQuery)
 
@@ -155,9 +159,19 @@ public struct IntentParser {
 
     private static func cleanQuery(_ query: String) -> String {
         var q = query
-        let fillers = ["cho tôi", "giúp tôi", "bộ phim", "phim", "for me", "movie", "film"]
-        for f in fillers {
-            if let range = q.range(of: f, options: [.caseInsensitive, .diacriticInsensitive]) {
+        let leading = ["cho tôi ", "giúp tôi ", "bộ phim ", "phim ", "for me ", "the movie ", "movie "]
+        var removed = true
+        while removed {
+            removed = false
+            for f in leading {
+                if let range = q.range(of: f, options: [.caseInsensitive, .anchored]) {
+                    q.removeSubrange(range)
+                    removed = true
+                }
+            }
+        }
+        for s in [" cho tôi", " giúp tôi", " for me"] {
+            if let range = q.range(of: s, options: [.caseInsensitive, .anchored, .backwards]) {
                 q.removeSubrange(range)
             }
         }

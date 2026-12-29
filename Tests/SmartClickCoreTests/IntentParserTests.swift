@@ -40,6 +40,9 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(IntentParser.parse("open netflix and search for interstellar", language: "en"), .openAppAndSearch(app: "netflix", query: "interstellar"))
         XCTAssertEqual(IntentParser.parse("search for avatar", language: "en"), .search("avatar"))
         XCTAssertEqual(IntentParser.parse("đừng mở Netflix", language: "vi"), .unknown("đừng mở Netflix"))
+        XCTAssertEqual(IntentParser.parse("Mở Netflix và tìm kiếm cho tôi phim Spiderman", language: "vi"), .openAppAndSearch(app: "netflix", query: "Spiderman"))
+        XCTAssertEqual(IntentParser.parse("đừng mở Netflix và tìm Spiderman", language: "vi"), .unknown("đừng mở Netflix và tìm Spiderman"))
+        XCTAssertEqual(IntentParser.parse("search for The Lego Movie", language: "en"), .search("The Lego Movie"))
     }
 
     func testNegationHandling() {
