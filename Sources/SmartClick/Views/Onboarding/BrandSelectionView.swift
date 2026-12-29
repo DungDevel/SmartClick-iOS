@@ -10,7 +10,7 @@ struct BrandSelectionView: View {
     let brands = [
         ("Samsung Tizen", "samsung", "tv", true),
         ("LG webOS", "lg", "tv", true),
-        ("Roku TV", "roku", "play.tv", false),
+        ("Roku TV", "roku", "play.tv", true),
         ("Android TV", "androidtv", "tv.inset.filled", false)
     ]
 

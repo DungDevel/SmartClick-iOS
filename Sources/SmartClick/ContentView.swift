@@ -10,6 +10,7 @@ struct ContentView: View {
 
     @StateObject private var samsungController = SamsungTizenController()
     @StateObject private var lgController = LgWebOsController()
+    @StateObject private var rokuController = RokuController()
     @ObservedObject private var deviceStore = TvDeviceStore.shared
     @ObservedObject private var localization = LocalizationManager.shared
 
@@ -24,14 +25,17 @@ struct ContentView: View {
                             Picker("TV Protocol", selection: $tvProtocol) {
                                 Text("Samsung Tizen").tag("samsung")
                                 Text("LG webOS").tag("lg")
+                                Text("Roku").tag("roku")
                             }
                             .pickerStyle(SegmentedPickerStyle())
                             .padding()
 
                             if tvProtocol == "samsung" {
                                 RemoteView(controller: samsungController)
-                            } else {
+                            } else if tvProtocol == "lg" {
                                 RemoteView(controller: lgController)
+                            } else {
+                                RemoteView(controller: rokuController)
                             }
                         }
                     }
@@ -39,7 +43,7 @@ struct ContentView: View {
                         Label(localization.localized("tab_remote"), systemImage: "tv.fill")
                     }
 
-                    AppsView(samsungController: samsungController, lgController: lgController)
+                    AppsView(samsungController: samsungController, lgController: lgController, rokuController: rokuController)
                         .tabItem {
                             Label(localization.localized("tab_apps"), systemImage: "square.grid.2x2.fill")
                         }
@@ -94,10 +98,13 @@ struct ContentView: View {
         Task {
             await samsungController.disconnect()
             await lgController.disconnect()
+            await rokuController.disconnect()
             if tvProtocol == "samsung" {
                 await samsungController.connect(ipAddress: ip)
-            } else {
+            } else if tvProtocol == "lg" {
                 await lgController.connect(ipAddress: ip)
+            } else {
+                await rokuController.connect(ipAddress: ip)
             }
         }
     }

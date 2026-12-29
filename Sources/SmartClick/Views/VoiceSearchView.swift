@@ -354,6 +354,17 @@ public struct VoiceSearchView<T: ITvController>: View {
                 } else {
                     feedbackMessage = localization.localized("channels_app_launch_failed")
                 }
+            } else if let rokuCtrl = controller as? RokuController {
+                let apps = ChannelCatalog.loadChannels()
+                let matched = apps.first { app in
+                    app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
+                }
+                if let app = matched, let rokuId = app.protocolIds["roku"] {
+                    let success = await rokuCtrl.launchApp(appId: rokuId)
+                    feedbackMessage = success ? localization.localized("channels_app_launch_success") : localization.localized("channels_app_launch_failed")
+                } else {
+                    feedbackMessage = localization.localized("channels_app_launch_failed")
+                }
             } else {
                 feedbackMessage = localization.localized("command_not_supported")
             }

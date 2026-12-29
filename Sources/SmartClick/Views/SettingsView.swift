@@ -87,10 +87,11 @@ struct SettingsView: View {
                                     if device.protocolType == "samsung" {
                                         KeychainHelper.shared.delete(key: "samsung_token")
                                         KeychainHelper.shared.delete(key: "samsung_cert_sha256")
-                                    } else {
+                                    } else if device.protocolType == "lg" {
                                         KeychainHelper.shared.delete(key: "lg_client_key")
                                         KeychainHelper.shared.delete(key: "lg_cert_sha256")
                                     }
+                                    // Roku has no keychain keys; removing Roku TV does not touch LG or Samsung keychain keys.
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
                                         tvProtocol = newActive.protocolType
@@ -191,6 +192,7 @@ struct SettingsView: View {
                     Picker(localization.localized("select_tv_brand"), selection: $newTvProtocol) {
                         Text("Samsung Tizen").tag("samsung")
                         Text("LG webOS").tag("lg")
+                        Text("Roku").tag("roku")
                     }
                     .pickerStyle(SegmentedPickerStyle())
                     .padding(.horizontal)
@@ -229,6 +231,8 @@ struct SettingsView: View {
                     }
                     renamingDevice = nil
                 }
+            } message: {
+                Text(localization.localized("select_tv_brand"))
             }
             .alert(item: Binding<AlertItem?>(
                 get: { alertMessage.map { AlertItem(message: $0) } },
