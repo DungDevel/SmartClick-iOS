@@ -73,7 +73,15 @@ public class LocalizationManager: ObservableObject {
             self.currentLanguage = lang
         } else {
             let pref = Locale.preferredLanguages.first ?? "en"
-            let matched = AppLanguage.allCases.first { pref.lowercased().starts(with: $0.rawValue.lowercased()) } ?? .english
+            let lower = pref.lowercased()
+            let matched: AppLanguage
+            if lower.starts(with: "zh") {
+                matched = .chinese
+            } else if lower.starts(with: "pt") {
+                matched = .portuguese
+            } else {
+                matched = AppLanguage.allCases.first { lower.starts(with: $0.rawValue.lowercased()) } ?? .english
+            }
             self.currentLanguage = matched
         }
     }

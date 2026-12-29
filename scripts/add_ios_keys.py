@@ -4,6 +4,13 @@ import json
 STRINGS_DIR = "Sources/SmartClickCore/Resources"
 
 EXTRA_EN = {
+    "annual_pass": "Annual Pass",
+    "disconnected": "Disconnected",
+    "input_mode": "Input Mode",
+    "lifetime_access": "Lifetime Access",
+    "not_supported": "Not supported yet",
+    "premium_required": "Free tier allows only 1 saved TV. Upgrade to Premium for unlimited TVs.",
+    "weekly_pass": "Weekly Pass",
     "swipe_to_navigate": "Swipe to Navigate · Tap to Select",
     "copy_logs": "Copy Logs",
     "clear_logs": "Clear Logs",
@@ -20,6 +27,13 @@ EXTRA_EN = {
 }
 
 EXTRA_VI = {
+    "annual_pass": "Gói Hằng Năm",
+    "disconnected": "Đã ngắt kết nối",
+    "input_mode": "Chế độ nhập",
+    "lifetime_access": "Truy cập Vĩnh viễn",
+    "not_supported": "Tính năng chưa hỗ trợ",
+    "premium_required": "Tài khoản miễn phí chỉ lưu tối đa 1 TV. Nâng cấp Premium để thêm TV.",
+    "weekly_pass": "Gói Hằng Tuần",
     "swipe_to_navigate": "Vuốt để điều hướng · Chạm để chọn",
     "copy_logs": "Sao chép nhật ký",
     "clear_logs": "Xóa nhật ký",
@@ -35,24 +49,23 @@ EXTRA_VI = {
     "no_saved_tv": "Chưa có TV nào được lưu. Nhấn + để thêm."
 }
 
-LANG_CODES = ["en", "vi", "ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "th", "tr", "zh-CN"]
+LANG_CODES = ["en", "vi", "ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt_BR", "ru", "th", "tr", "zh_CN"]
 
 def main():
     for code in LANG_CODES:
-        res_name = code.replace("-", "_")
-        filename = f"{res_name}.json"
+        filename = f"{code}.json"
         path = os.path.join(STRINGS_DIR, filename)
         if os.path.exists(path):
             with open(path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             if isinstance(data, dict):
-                if code == "vi":
-                    data.update(EXTRA_VI)
-                else:
-                    data.update(EXTRA_EN)
+                extras = EXTRA_VI if code == "vi" else EXTRA_EN
+                for k, v in extras.items():
+                    if k not in data:
+                        data[k] = v
                 with open(path, 'w', encoding='utf-8') as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)
-                print(f"Updated {filename}")
+                print(f"Added missing keys to {filename}")
 
 if __name__ == "__main__":
     main()

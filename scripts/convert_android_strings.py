@@ -6,7 +6,6 @@ import re
 ANDROID_RES_DIR = "../../android/app/src/main/res"
 OUTPUT_DIR = "Sources/SmartClickCore/Resources"
 
-# Map Android resource folder suffixes to language codes
 FOLDER_TO_LANG = {
     "values": "en",
     "values-ar": "ar",
@@ -31,13 +30,12 @@ FOLDER_TO_LANG = {
 def convert_format(text):
     if not text:
         return ""
-    # Convert Android string formatting %1$s, %2$s -> %@
     text = re.sub(r'%\d+\$s', '%@', text)
     text = re.sub(r'%s', '%@', text)
-    # Convert Android string formatting %1$d -> %d
     text = re.sub(r'%\d+\$d', '%d', text)
-    # Unescape quotes and newlines
-    text = text.replace(r'\'', "'").replace(r'\"', '"').replace(r'\\n', '\n')
+    # Handle Android \n escapes properly
+    text = text.replace(r'\\n', '\n').replace(r'\n', '\n')
+    text = text.replace(r'\'', "'").replace(r'\"', '"')
     return text
 
 def parse_strings_xml(file_path):

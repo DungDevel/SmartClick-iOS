@@ -85,6 +85,16 @@ struct RemoteView<T: ITvController>: View {
         }
     }
 
+    private func connectOrUpdate() {
+        let store = TvDeviceStore.shared
+        let active = store.devices.first(where: { $0.isActive }) ?? store.devices.first
+        if active?.ipAddress == ipInput {
+            Task { await controller.connect(ipAddress: ipInput) }
+        } else {
+            store.updateActiveDeviceIp(ipInput)
+        }
+    }
+
     private var connectionHeader: some View {
         VStack(spacing: 8) {
             HStack {
@@ -117,7 +127,7 @@ struct RemoteView<T: ITvController>: View {
 
                 case .error(let msg):
                     Circle().fill(Color.red).frame(width: 10, height: 10)
-                    Text("Error: \(msg)")
+                    Text("\(localization.localized("failed")): \(msg)")
                         .font(.caption)
                         .foregroundColor(.red)
                     Spacer()
@@ -138,7 +148,7 @@ struct RemoteView<T: ITvController>: View {
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
                     Button(localization.localized("connect_tv")) {
-                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
+                        connectOrUpdate()
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -149,7 +159,7 @@ struct RemoteView<T: ITvController>: View {
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
                     Button(localization.localized("try_again")) {
-                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
+                        connectOrUpdate()
                     }
                     .buttonStyle(.borderedProminent)
                 }
