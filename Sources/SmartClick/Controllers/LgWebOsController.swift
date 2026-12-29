@@ -14,6 +14,7 @@ public class LgWebOsController: ObservableObject, ITvController {
     @Published public var powerState: Bool = true
     @Published public var feedbackMessage: String? = nil
     @Published public var manualIpInput: String = "192.168.1.50"
+    @Published public var installedApps: [LgInstalledApp] = []
 
     private var clientKey: String? = nil
     private var expectedCertSha256: String? = nil
@@ -164,6 +165,14 @@ public class LgWebOsController: ObservableObject, ITvController {
         }
     }
 
+    public func fetchInstalledApps() async {
+        let reqId = "list_apps_\(commandIdCounter)"
+        commandIdCounter += 1
+        guard let jsonString = LgMessageBuilder.buildListAppsRequest(id: reqId) else { return }
+        try? await webSocketTask?.send(.string(jsonString))
+        ConnectionLogStore.shared.addLog("LGTV: Requested listApps from TV")
+    }
+
     private func handleConnectionLoss() {
         if isConnectedOnce, !currentIp.isEmpty {
             ConnectionLogStore.shared.addLog("LGTV: Connection dropped unexpectedly. Attempting auto-reconnect...")
@@ -228,6 +237,9 @@ public class LgWebOsController: ObservableObject, ITvController {
             ConnectionLogStore.shared.addLog("LGTV: Connected successfully")
 
             requestPointerInputSocket(task: task)
+            Task {
+                await fetchInstalledApps()
+            }
         } else if type == "error" {
             let errorDesc = json["error"] as? String ?? "Rejected"
             ConnectionLogStore.shared.addLog("LGTV: Rejected: \(errorDesc)")
@@ -236,6 +248,12 @@ public class LgWebOsController: ObservableObject, ITvController {
         } else if type == "response" {
             if let payload = json["payload"] as? [String: Any], let socketPath = payload["socketPath"] as? String {
                 connectPointerSocket(path: socketPath)
+            } else {
+                let parsed = LgAppParser.parseListAppsResponse(text)
+                if !parsed.isEmpty {
+                    self.installedApps = parsed
+                    ConnectionLogStore.shared.addLog("LGTV: Loaded \(parsed.count) installed apps from TV via listApps")
+                }
             }
         }
     }

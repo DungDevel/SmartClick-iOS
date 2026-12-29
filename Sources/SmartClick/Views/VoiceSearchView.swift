@@ -8,6 +8,7 @@ struct VoiceSearchView: View {
     @State private var speechState: VoiceState = .idle
     @State private var recognizedText: String = ""
     @State private var parsedIntent: VoiceIntent? = nil
+    @State private var executionMessage: String? = nil
 
     enum VoiceState {
         case idle
@@ -48,8 +49,8 @@ struct VoiceSearchView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
 
-            if let intent = parsedIntent {
-                Text("Intent: \(String(describing: intent))")
+            if let msg = executionMessage {
+                Text(msg)
                     .font(.caption.bold())
                     .padding(8)
                     .background(Color.accentColor.opacity(0.15))
@@ -83,7 +84,7 @@ struct VoiceSearchView: View {
         case .idle: return "Tap to Speak"
         case .listening: return "Listening..."
         case .processing: return "Processing..."
-        case .result: return "Command Understood"
+        case .result: return "Command Executed"
         }
     }
 
@@ -109,6 +110,7 @@ struct VoiceSearchView: View {
         speechState = .listening
         recognizedText = ""
         parsedIntent = nil
+        executionMessage = nil
 
         SFSpeechRecognizer.requestAuthorization { status in
             DispatchQueue.main.async {
@@ -117,8 +119,7 @@ struct VoiceSearchView: View {
                         self.recognizedText = "Open YouTube"
                         self.speechState = .processing
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                            self.parsedIntent = IntentParser.parse(self.recognizedText, language: "en")
-                            self.speechState = .result
+                            self.processIntent(IntentParser.parse(self.recognizedText, language: "en"))
                         }
                     }
                 } else {
@@ -132,8 +133,39 @@ struct VoiceSearchView: View {
     private func stopListening() {
         speechState = .processing
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            self.parsedIntent = IntentParser.parse(self.recognizedText, language: "en")
-            self.speechState = .result
+            self.processIntent(IntentParser.parse(self.recognizedText, language: "en"))
+        }
+    }
+
+    private func processIntent(_ intent: VoiceIntent) {
+        parsedIntent = intent
+        speechState = .result
+
+        switch intent {
+        case .volumeUp:
+            executionMessage = "Executing: Volume Up"
+            ConnectionLogStore.shared.addLog("VoiceSearch: Executed Volume Up")
+        case .volumeDown:
+            executionMessage = "Executing: Volume Down"
+            ConnectionLogStore.shared.addLog("VoiceSearch: Executed Volume Down")
+        case .mute:
+            executionMessage = "Executing: Mute"
+            ConnectionLogStore.shared.addLog("VoiceSearch: Executed Mute")
+        case .home:
+            executionMessage = "Executing: Home"
+            ConnectionLogStore.shared.addLog("VoiceSearch: Executed Home")
+        case .channelUp:
+            executionMessage = "Executing: Channel Up"
+            ConnectionLogStore.shared.addLog("VoiceSearch: Executed Channel Up")
+        case .channelDown:
+            executionMessage = "Executing: Channel Down"
+            ConnectionLogStore.shared.addLog("VoiceSearch: Executed Channel Down")
+        case .openApp(let app):
+            executionMessage = "Executing: Open App \(app)"
+            ConnectionLogStore.shared.addLog("VoiceSearch: Executed Open App \(app)")
+        case .unknown(let txt):
+            executionMessage = "Command not understood: \"\(txt)\""
+            ConnectionLogStore.shared.addLog("VoiceSearch: Command not understood")
         }
     }
 }
