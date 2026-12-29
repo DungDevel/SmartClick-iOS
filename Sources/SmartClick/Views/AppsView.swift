@@ -6,8 +6,8 @@ struct AppsView: View {
     @ObservedObject var localization = LocalizationManager.shared
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
 
-    @StateObject private var samsungController = SamsungTizenController()
-    @StateObject private var lgController = LgWebOsController()
+    @ObservedObject var samsungController: SamsungTizenController
+    @ObservedObject var lgController: LgWebOsController
 
     @State private var apps: [TvAppModel] = []
     @State private var isLoading: Bool = true

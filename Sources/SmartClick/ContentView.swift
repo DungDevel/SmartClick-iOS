@@ -39,7 +39,7 @@ struct ContentView: View {
                         Label(localization.localized("tab_remote"), systemImage: "tv.fill")
                     }
 
-                    AppsView()
+                    AppsView(samsungController: samsungController, lgController: lgController)
                         .tabItem {
                             Label(localization.localized("tab_apps"), systemImage: "square.grid.2x2.fill")
                         }

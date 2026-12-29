@@ -4,6 +4,7 @@ import Combine
 import Security
 import SmartClickCore
 import UIKit
+import CommonCrypto
 
 @MainActor
 public class LgWebOsController: ObservableObject, ITvController {
@@ -28,6 +29,7 @@ public class LgWebOsController: ObservableObject, ITvController {
     private var connectionSessionId: UUID = UUID()
     private var retryTask: Task<Void, Never>? = nil
     private var connectionAttempt: ConnectionAttempt? = nil
+    private var pendingLaunchContinuations: [String: CheckedContinuation<Bool, Never>] = [:]
 
     public init() {
         self.clientKey = KeychainHelper.shared.read(key: "lg_client_key")
@@ -212,16 +214,35 @@ public class LgWebOsController: ObservableObject, ITvController {
     }
 
     public func launchApp(appId: String) async -> Bool {
-        let reqId = "launch_app_\(commandIdCounter)"
+        guard case .connected = connectionState else {
+            ConnectionLogStore.shared.addLog("LGTV: Cannot launch app, not connected.")
+            return false
+        }
+        let reqId = "launch_\(commandIdCounter)"
         commandIdCounter += 1
         guard let jsonString = LgMessageBuilder.buildLaunchAppRequest(appId: appId, id: reqId) else { return false }
-        do {
-            try await webSocketTask?.send(.string(jsonString))
-            ConnectionLogStore.shared.addLog("LGTV: Sent launch request for app \(appId)")
-            return true
-        } catch {
-            ConnectionLogStore.shared.addLog("LGTV: Failed to send launch request for app \(appId): \(error.localizedDescription)")
-            return false
+
+        return await withCheckedContinuation { continuation in
+            pendingLaunchContinuations[reqId] = continuation
+            Task {
+                do {
+                    try await webSocketTask?.send(.string(jsonString))
+                    ConnectionLogStore.shared.addLog("LGTV: Sent launch request for app \(appId) (id: \(reqId))")
+                } catch {
+                    ConnectionLogStore.shared.addLog("LGTV: Failed to send launch request for app \(appId): \(error.localizedDescription)")
+                    if let cont = pendingLaunchContinuations.removeValue(forKey: reqId) {
+                        cont.resume(returning: false)
+                    }
+                }
+            }
+
+            Task {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                if let cont = pendingLaunchContinuations.removeValue(forKey: reqId) {
+                    ConnectionLogStore.shared.addLog("LGTV: Launch app timeout (10s) for id \(reqId)")
+                    cont.resume(returning: false)
+                }
+            }
         }
     }
 
@@ -273,9 +294,7 @@ public class LgWebOsController: ObservableObject, ITvController {
                     self.listenForMainMessages(task: task, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("LGTV: WebSocket error: \(error.localizedDescription)")
-                    if !self.isConnectedOnce {
-                        self.connectionAttempt?.finish(throwing: error)
-                    }
+                    self.connectionAttempt?.finish(throwing: error)
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
                     self.handleConnectionLoss()
@@ -294,6 +313,14 @@ public class LgWebOsController: ObservableObject, ITvController {
         }
 
         ConnectionLogStore.shared.addLog("LGTV: WS Event type: \(type)")
+
+        let resId = json["id"] as? String ?? ""
+        if let cont = pendingLaunchContinuations.removeValue(forKey: resId) {
+            let payload = json["payload"] as? [String: Any]
+            let returnValue = payload?["returnValue"] as? Bool ?? (type == "response" && json["error"] == nil)
+            cont.resume(returning: returnValue)
+            return
+        }
 
         if type == "registered" {
             if let payload = json["payload"] as? [String: Any], let key = payload["client-key"] as? String {
@@ -346,62 +373,92 @@ public class LgWebOsController: ObservableObject, ITvController {
 
     private func connectPointerSocket(path: String) {
         guard let url = URL(string: path) else { return }
-        let delegate = LgWebSocketDelegate(expectedSha256: expectedCertSha256) { [weak self] certSha256 in
-            Task { @MainActor in
-                ConnectionLogStore.shared.addLog("LGTV: Pointer TOFU Certificate fingerprint captured")
-                if self?.expectedCertSha256 == nil {
-                    self?.expectedCertSha256 = certSha256
-                    KeychainHelper.shared.save(key: "lg_cert_sha256", value: certSha256)
+        let delegate = LgWebSocketDelegate(
+            expectedSha256: expectedCertSha256,
+            onCertCaptured: { [weak self] certSha256 in
+                Task { @MainActor in
+                    ConnectionLogStore.shared.addLog("LGTV: Pointer TOFU Certificate fingerprint captured")
+                    if self?.expectedCertSha256 == nil {
+                        self?.expectedCertSha256 = certSha256
+                        KeychainHelper.shared.save(key: "lg_cert_sha256", value: certSha256)
+                    }
+                }
+            },
+            onOpen: {
+                Task { @MainActor in
+                    ConnectionLogStore.shared.addLog("LGTV: Pointer socket connected (didOpen)")
+                }
+            },
+            onError: { error in
+                Task { @MainActor in
+                    ConnectionLogStore.shared.addLog("LGTV: Pointer socket error: \(error.localizedDescription)")
                 }
             }
-        }
+        )
         let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
         let task = session.webSocketTask(with: url)
         self.pointerSocketTask = task
         task.resume()
-        ConnectionLogStore.shared.addLog("LGTV: Pointer socket connected successfully with SSL verification")
     }
 }
 
 private final class LgWebSocketDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
-    private let expectedSha256: String?
-    private let onCertCaptured: @Sendable (String) -> Void
+        private let expectedSha256: String?
+        private let onCertCaptured: @Sendable (String) -> Void
+        private let onOpen: (@Sendable () -> Void)?
+        private let onError: (@Sendable (Error) -> Void)?
 
-    init(expectedSha256: String?, onCertCaptured: @escaping @Sendable (String) -> Void) {
-        self.expectedSha256 = expectedSha256
-        self.onCertCaptured = onCertCaptured
-    }
+        init(
+            expectedSha256: String?,
+            onCertCaptured: @escaping @Sendable (String) -> Void,
+            onOpen: (@Sendable () -> Void)? = nil,
+            onError: (@Sendable (Error) -> Void)? = nil
+        ) {
+            self.expectedSha256 = expectedSha256
+            self.onCertCaptured = onCertCaptured
+            self.onOpen = onOpen
+            self.onError = onError
+        }
 
-    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-           let trust = challenge.protectionSpace.serverTrust {
+        func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+               let trust = challenge.protectionSpace.serverTrust {
 
-            if let certs = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let cert = certs.first {
-                let certData = SecCertificateCopyData(cert) as Data
-                let sha256 = sha256Hex(certData)
-                onCertCaptured(sha256)
+                if let certs = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let cert = certs.first {
+                    let certData = SecCertificateCopyData(cert) as Data
+                    let sha256 = sha256Hex(certData)
+                    onCertCaptured(sha256)
 
-                if let expected = expectedSha256 {
-                    if sha256.lowercased() == expected.lowercased() {
-                        return (.useCredential, URLCredential(trust: trust))
+                    if let expected = expectedSha256 {
+                        if sha256.lowercased() == expected.lowercased() {
+                            return (.useCredential, URLCredential(trust: trust))
+                        } else {
+                            return (.cancelAuthenticationChallenge, nil)
+                        }
                     } else {
-                        return (.cancelAuthenticationChallenge, nil)
+                        return (.useCredential, URLCredential(trust: trust))
                     }
-                } else {
-                    return (.useCredential, URLCredential(trust: trust))
                 }
             }
+            return (.performDefaultHandling, nil)
         }
-        return (.performDefaultHandling, nil)
-    }
 
-    private func sha256Hex(_ data: Data) -> String {
-        var hash = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-        data.withUnsafeBytes {
-            _ = CC_SHA256($0.baseAddress, CC_LONG(data.count), &hash)
+        func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+            onOpen?()
         }
-        return hash.map { String(format: "%02x", $0) }.joined()
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if let error = error {
+                onError?(error)
+            }
+        }
+
+        private func sha256Hex(_ data: Data) -> String {
+            var hash = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
+            data.withUnsafeBytes {
+                _ = CC_SHA256($0.baseAddress, CC_LONG(data.count), &hash)
+            }
+            return hash.map { String(format: "%02x", $0) }.joined()
+        }
     }
-}
-import CommonCrypto
 #endif

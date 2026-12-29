@@ -7,7 +7,8 @@
 
 ## 2. Quy tắc Báo cáo & Thực thi
 - Chỉ báo "xong" khi code thật sự làm việc đó, chưa làm thì ghi "chưa làm".
-- Đọc file kỹ trước khi sửa. Không thêm tính năng ngoài 4 mục yêu cầu.
+- Đọc file kỹ trước khi sửa. Không thêm tính năng ngoài các mục yêu cầu.
+- Không hoàn tác thay đổi đã commit; trước khi báo cáo phải xem git diff và chỉ ghi những gì diff thể hiện.
 
 ## 3. Lệnh Build & Test trong WSL
 ```bash
