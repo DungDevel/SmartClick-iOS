@@ -149,7 +149,7 @@ struct RemoteView<T: ITvController>: View {
                 HStack(spacing: 10) {
                     TextField(localization.localized("ip_address_label"), text: $ipInput)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.decimalPad)
+                        .keyboardType(.numbersAndPunctuation)
                     Button(localization.localized("connect_tv")) {
                         connectOrUpdate()
                     }
@@ -160,7 +160,7 @@ struct RemoteView<T: ITvController>: View {
                 HStack(spacing: 10) {
                     TextField(localization.localized("ip_address_label"), text: $ipInput)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.decimalPad)
+                        .keyboardType(.numbersAndPunctuation)
                     Button(localization.localized("try_again")) {
                         connectOrUpdate()
                     }

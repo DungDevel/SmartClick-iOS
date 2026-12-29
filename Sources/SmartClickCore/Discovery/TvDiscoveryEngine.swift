@@ -38,7 +38,7 @@ public struct TvDiscoveryEngine {
                 #if os(Linux)
                 let validName = (name == "en0" || name.hasPrefix("eth") || name.hasPrefix("enp") || name.hasPrefix("wlan") || name.hasPrefix("wlp"))
                 #else
-                let validName = (name == "en0" || name.hasPrefix("en") || name.hasPrefix("bridge"))
+                let validName = (name == "en0")
                 #endif
                 if validName {
                     var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))

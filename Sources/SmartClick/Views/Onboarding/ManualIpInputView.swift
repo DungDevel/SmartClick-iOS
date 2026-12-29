@@ -36,7 +36,7 @@ struct ManualIpInputView: View {
 
             TextField(localization.localized("manual_ip_hint"), text: $ipAddress)
                 .textFieldStyle(RoundedBorderTextFieldStyle())
-                .keyboardType(.decimalPad)
+                .keyboardType(.numbersAndPunctuation)
                 .padding(.horizontal, 32)
 
             Button(action: { showDiscovery = true }) {

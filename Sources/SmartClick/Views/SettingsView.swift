@@ -187,7 +187,7 @@ struct SettingsView: View {
                         .padding(.horizontal)
                     TextField(localization.localized("manual_ip_hint"), text: $newTvIp)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.decimalPad)
+                        .keyboardType(.numbersAndPunctuation)
                         .padding(.horizontal)
                     Picker(localization.localized("select_tv_brand"), selection: $newTvProtocol) {
                         Text("Samsung Tizen").tag("samsung")
@@ -246,8 +246,6 @@ struct SettingsView: View {
                     }
                     renamingDevice = nil
                 }
-            } message: {
-                Text(localization.localized("select_tv_brand"))
             }
             .alert(item: Binding<AlertItem?>(
                 get: { alertMessage.map { AlertItem(message: $0) } },

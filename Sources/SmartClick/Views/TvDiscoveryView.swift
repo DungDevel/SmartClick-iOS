@@ -186,7 +186,7 @@ struct TvDiscoveryView: View {
         // 3. Check LG via port 3001 ("có thể là LG")
         let isLgPortOpen = await checkPortOpen(ip: ip, port: 3001, timeout: 1.0)
         if isLgPortOpen {
-            return DiscoveredTv(name: "LG TV (có thể là LG)", brand: "LG", protocolType: "lg", ip: ip)
+            return DiscoveredTv(name: "LG TV (?)", brand: "LG", protocolType: "lg", ip: ip)
         }
 
         return nil
