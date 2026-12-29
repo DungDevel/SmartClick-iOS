@@ -463,5 +463,13 @@
   "cmd_desc_open_app_search": "Mở %@ & Tìm: %@",
   "cmd_desc_search": "Tìm kiếm: %@",
   "cmd_desc_command": "Lệnh: %@",
-  "done": "Xong"
+  "done": "Xong",
+  "price_weekly": "$1.99 / tuần",
+  "price_annual": "$19.99 / năm",
+  "price_lifetime": "$49.99 / một lần",
+  "weekly_desc": "Thanh toán theo tuần, hủy bất cứ lúc nào",
+  "billing_not_supported_release": "Chưa hỗ trợ thanh toán",
+  "subscribe_weekly": "Đăng ký gói tuần",
+  "subscribe_annual": "Đăng ký gói năm",
+  "get_lifetime_access": "Mua gói vĩnh viễn"
 }
