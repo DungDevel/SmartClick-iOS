@@ -8,6 +8,18 @@ struct ManualIpInputView: View {
     @Binding var selectedBrand: String
     var onFinish: () -> Void
 
+    @State private var showDiscovery: Bool = false
+
+    private var isValidIp: Bool {
+        let trimmed = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = trimmed.split(separator: ".")
+        guard parts.count == 4 else { return false }
+        return parts.allSatisfy { part in
+            guard let num = Int(part), num >= 0 && num <= 255 else { return false }
+            return true
+        }
+    }
+
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
@@ -27,6 +39,21 @@ struct ManualIpInputView: View {
                 .keyboardType(.decimalPad)
                 .padding(.horizontal, 32)
 
+            Button(action: { showDiscovery = true }) {
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                    Text(localization.localized("scanning_network"))
+                }
+                .font(.subheadline.bold())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.secondary.opacity(0.15))
+                .cornerRadius(10)
+            }
+            .sheet(isPresented: $showDiscovery) {
+                TvDiscoveryView(selectedIp: $ipAddress, selectedProtocol: $selectedBrand)
+            }
+
             Spacer()
 
             Button(action: {
@@ -40,11 +67,12 @@ struct ManualIpInputView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(Color.accentColor)
+                    .background(isValidIp ? Color.accentColor : Color.gray)
                     .foregroundColor(.white)
                     .cornerRadius(14)
                     .padding(.horizontal, 24)
             }
+            .disabled(!isValidIp)
             .padding(.bottom, 30)
         }
     }

@@ -446,5 +446,6 @@
   "notice": "Notice",
   "feedback": "Feedback",
   "add_tv": "Add TV",
-  "connection_logs": "Connection Logs"
+  "connection_logs": "Connection Logs",
+  "select": "Select"
 }

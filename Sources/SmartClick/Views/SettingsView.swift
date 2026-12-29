@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var renamingDevice: SavedTvDevice? = nil
     @State private var renameText: String = ""
     @State private var showRenameAlert: Bool = false
+    @State private var showDiscovery: Bool = false
 
     var body: some View {
         NavigationView {
@@ -91,7 +92,6 @@ struct SettingsView: View {
                                         KeychainHelper.shared.delete(key: "lg_client_key")
                                         KeychainHelper.shared.delete(key: "lg_cert_sha256")
                                     }
-                                    // Roku has no keychain keys; removing Roku TV does not touch LG or Samsung keychain keys.
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
                                         tvProtocol = newActive.protocolType
@@ -197,6 +197,21 @@ struct SettingsView: View {
                     .pickerStyle(SegmentedPickerStyle())
                     .padding(.horizontal)
 
+                    Button(action: { showDiscovery = true }) {
+                        HStack {
+                            Image(systemName: "magnifyingglass")
+                            Text(localization.localized("scanning_network"))
+                        }
+                        .font(.subheadline.bold())
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color.secondary.opacity(0.15))
+                        .cornerRadius(10)
+                    }
+                    .sheet(isPresented: $showDiscovery) {
+                        TvDiscoveryView(selectedIp: $newTvIp, selectedProtocol: $newTvProtocol)
+                    }
+
                     Button(localization.localized("ok_btn")) {
                         if !newTvName.isEmpty && !newTvIp.isEmpty {
                             let newDev = SavedTvDevice(name: newTvName, ipAddress: newTvIp, protocolType: newTvProtocol, isActive: true)
@@ -231,6 +246,8 @@ struct SettingsView: View {
                     }
                     renamingDevice = nil
                 }
+            } message: {
+                Text(localization.localized("select_tv_brand"))
             }
             .alert(item: Binding<AlertItem?>(
                 get: { alertMessage.map { AlertItem(message: $0) } },
