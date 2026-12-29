@@ -446,5 +446,8 @@
   "roku_instructions": "Bật Settings > System > Advanced system settings > Control by mobile apps > Enabled.",
   "troubleshooting_title": "Không kết nối được?",
   "troubleshooting_items": "• TV đang bật\n• Không dùng Wi-Fi khách\n• Tắt VPN trên iPhone\n• Kiểm tra lại IP\n• Gửi Nhật ký kết nối",
-  "feedback_empty_error": "Vui lòng nhập nội dung."
+  "feedback_empty_error": "Vui lòng nhập nội dung.",
+  "type_query_button": "Gõ '%@'",
+  "select_search_box_prompt": "Vui lòng chọn ô tìm kiếm trên TV trước.",
+  "search_unsupported_samsung": "TV Samsung chưa hỗ trợ mở app và tìm kiếm qua giọng nói. Đã nghe: '%@'"
 }

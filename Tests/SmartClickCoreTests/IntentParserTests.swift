@@ -34,6 +34,14 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(IntentParser.parse("đừng tắt tiếng", language: "vi"), .unknown("đừng tắt tiếng"))
     }
 
+    func testCompoundSearchAndSearchIntents() {
+        XCTAssertEqual(IntentParser.parse("mở youtube và tìm home alone", language: "vi"), .openAppAndSearch(app: "youtube", query: "home alone"))
+        XCTAssertEqual(IntentParser.parse("tìm không lối thoát", language: "vi"), .search("không lối thoát"))
+        XCTAssertEqual(IntentParser.parse("open netflix and search for interstellar", language: "en"), .openAppAndSearch(app: "netflix", query: "interstellar"))
+        XCTAssertEqual(IntentParser.parse("search for avatar", language: "en"), .search("avatar"))
+        XCTAssertEqual(IntentParser.parse("đừng mở Netflix", language: "vi"), .unknown("đừng mở Netflix"))
+    }
+
     func testNegationHandling() {
         // Negated commands should return .unknown instead of executing the command
         XCTAssertEqual(IntentParser.parse("không tăng âm lượng", language: "vi"), .unknown("không tăng âm lượng"))

@@ -14,6 +14,7 @@ public struct VoiceSearchView<T: ITvController>: View {
     @State private var feedbackMessage: String = ""
     @State private var permissionDenied: Bool = false
     @State private var serviceUnavailable: Bool = false
+    @State private var pendingQueryToType: String? = nil
 
     @State private var audioEngine = AVAudioEngine()
     @State private var speechRecognizer: SFSpeechRecognizer?
@@ -121,6 +122,33 @@ public struct VoiceSearchView<T: ITvController>: View {
                     }
                 }
 
+                if let query = pendingQueryToType {
+                    VStack(spacing: 12) {
+                        Text(localization.localized("select_search_box_prompt"))
+                            .font(.subheadline.bold())
+                            .foregroundColor(.orange)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+
+                        Button(action: {
+                            Task {
+                                await controller.sendCommand(.text(query))
+                                feedbackMessage = localization.localized("voice_sheet_done")
+                                pendingQueryToType = nil
+                            }
+                        }) {
+                            Text(localization.localized("type_query_button", query))
+                                .fontWeight(.semibold)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 12)
+                                .background(Color.accentColor)
+                                .foregroundColor(.white)
+                                .cornerRadius(10)
+                        }
+                    }
+                    .padding(.top, 10)
+                }
+
                 if case .listening = state {
                     Button(action: {
                         session.userTappedDone()
@@ -136,7 +164,7 @@ public struct VoiceSearchView<T: ITvController>: View {
                     .padding(.top, 10)
                 }
 
-                if case .result = state {
+                if case .result = state, pendingQueryToType == nil {
                     Button(localization.localized("try_again")) {
                         startListening()
                     }
@@ -248,6 +276,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         state = .listening
         recognizedText = ""
         feedbackMessage = ""
+        pendingQueryToType = nil
         session.startSession()
 
         let audioSession = AVAudioSession.sharedInstance()
@@ -367,6 +396,58 @@ public struct VoiceSearchView<T: ITvController>: View {
                 }
             } else {
                 feedbackMessage = localization.localized("command_not_supported")
+            }
+        case .openAppAndSearch(let appId, let query):
+            if controller is SamsungTizenController {
+                state = .result(recognizedText, intent)
+                feedbackMessage = localization.localized("search_unsupported_samsung", recognizedText)
+            } else if let lgCtrl = controller as? LgWebOsController {
+                let apps = ChannelCatalog.loadChannels()
+                let matched = apps.first { app in
+                    app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
+                }
+                if let app = matched, let lgId = app.protocolIds["lgwebos"] {
+                    let success = await lgCtrl.launchApp(appId: lgId)
+                    if success {
+                        state = .result(recognizedText, intent)
+                        pendingQueryToType = query
+                    } else {
+                        state = .result(recognizedText, intent)
+                        feedbackMessage = localization.localized("channels_app_launch_failed")
+                    }
+                } else {
+                    state = .result(recognizedText, intent)
+                    feedbackMessage = localization.localized("channels_app_launch_failed")
+                }
+            } else if let rokuCtrl = controller as? RokuController {
+                let apps = ChannelCatalog.loadChannels()
+                let matched = apps.first { app in
+                    app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
+                }
+                if let app = matched, let rokuId = app.protocolIds["roku"] {
+                    let success = await rokuCtrl.launchApp(appId: rokuId)
+                    if success {
+                        state = .result(recognizedText, intent)
+                        pendingQueryToType = query
+                    } else {
+                        state = .result(recognizedText, intent)
+                        feedbackMessage = localization.localized("channels_app_launch_failed")
+                    }
+                } else {
+                    state = .result(recognizedText, intent)
+                    feedbackMessage = localization.localized("channels_app_launch_failed")
+                }
+            } else {
+                state = .result(recognizedText, intent)
+                feedbackMessage = localization.localized("command_not_supported")
+            }
+        case .search(let query):
+            if controller is SamsungTizenController {
+                state = .result(recognizedText, intent)
+                feedbackMessage = localization.localized("search_unsupported_samsung", recognizedText)
+            } else {
+                state = .result(recognizedText, intent)
+                pendingQueryToType = query
             }
         case .unknown:
             feedbackMessage = localization.localized("voice_unrecognized")

@@ -3,7 +3,8 @@ import Foundation
 public struct TextNormalizer {
     public static func normalize(_ text: String) -> String {
         let lowercase = text.lowercased()
-        let folded = lowercase.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        let replaced = lowercase.replacingOccurrences(of: "đ", with: "d")
+        let folded = replaced.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
         let cleaned = folded.components(separatedBy: CharacterSet.punctuationCharacters).joined(separator: "")
         let components = cleaned.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
         return components.joined(separator: " ")
@@ -18,22 +19,83 @@ public enum VoiceIntent: Equatable, Sendable {
     case channelUp
     case channelDown
     case openApp(String)
+    case openAppAndSearch(app: String, query: String)
+    case search(String)
     case unknown(String)
 }
 
 public struct IntentParser {
     public static func parse(_ text: String, language: String = "en") -> VoiceIntent {
-        let normalized = TextNormalizer.normalize(text)
-        let words = normalized.components(separatedBy: " ")
+        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmedText.lowercased()
 
-        // Check negation
-        let negationWords = ["khong", "chang", "đung", "chua", "not", "dont", "never"]
-        let hasNegation = words.contains { negationWords.contains($0) }
+        // 1. Extract Search Query / Compound Search FIRST
+        let searchKeywordsVi = ["và tìm ", " tìm ", " tìm kiếm "]
+        let searchKeywordsEn = [" and search for ", " and search ", " and find ", " search for ", " search ", " find "]
+
+        var matchedSearchKeyword: String? = nil
+        for kw in searchKeywordsVi + searchKeywordsEn {
+            if lower.contains(kw) {
+                matchedSearchKeyword = kw
+                break
+            }
+        }
+
+        let startsWithSearchVi = lower.hasPrefix("tìm ") || lower.hasPrefix("tìm kiếm ")
+        let startsWithSearchEn = lower.hasPrefix("search for ") || lower.hasPrefix("search ") || lower.hasPrefix("find ")
+
+        if let kw = matchedSearchKeyword {
+            guard let range = trimmedText.range(of: kw, options: .caseInsensitive) else {
+                return .unknown(text)
+            }
+            let appPart = String(trimmedText[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawQuery = String(trimmedText[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanedQuery = cleanQuery(rawQuery)
+
+            let apps = ChannelCatalog.loadChannels()
+            var foundAppId: String? = nil
+            let appLower = appPart.lowercased()
+            for app in apps {
+                if appLower.contains(app.name.lowercased()) {
+                    foundAppId = app.appId.replacingOccurrences(of: "app:", with: "")
+                    break
+                }
+                for kwd in app.keywords {
+                    if appLower.contains(kwd.lowercased()) {
+                        foundAppId = app.appId.replacingOccurrences(of: "app:", with: "")
+                        break
+                    }
+                }
+                if foundAppId != nil { break }
+            }
+
+            if let appId = foundAppId, !cleanedQuery.isEmpty {
+                return .openAppAndSearch(app: appId, query: cleanedQuery)
+            } else if !cleanedQuery.isEmpty {
+                return .search(cleanedQuery)
+            }
+        } else if startsWithSearchVi || startsWithSearchEn {
+            let prefix = startsWithSearchVi ? (lower.hasPrefix("tìm kiếm ") ? "tìm kiếm " : "tìm ") : (lower.hasPrefix("search for ") ? "search for " : (lower.hasPrefix("search ") ? "search " : "find "))
+            let index = trimmedText.index(trimmedText.startIndex, offsetBy: prefix.count)
+            let rawQuery = String(trimmedText[index...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanedQuery = cleanQuery(rawQuery)
+            if !cleanedQuery.isEmpty {
+                return .search(cleanedQuery)
+            }
+        }
+
+        // 2. Check Negation (AFTER search extraction, so "không lối thoát" is not blocked by negation)
+        let normalized = TextNormalizer.normalize(trimmedText)
+        let words = normalized.components(separatedBy: " ")
+        let negationWords = ["khong", "chang", "dung", "chua", "not", "dont", "never", "no"]
+        let hasNegation = words.contains { word in
+            negationWords.contains(word)
+        }
         if hasNegation {
             return .unknown(text)
         }
 
-        // 2. System Intents in specific evaluation order
+        // 3. System Intents (BEFORE app opening)
         if language == "vi" {
             if (normalized.contains("tang") && normalized.contains("am luong")) || normalized.contains("to len") || normalized.contains("lon len") || normalized.contains("van to") {
                 return .volumeUp
@@ -74,7 +136,7 @@ public struct IntentParser {
             }
         }
 
-        // 1. Check Apps first
+        // 4. Check Apps (LAST)
         let apps = ChannelCatalog.loadChannels()
         for app in apps {
             if normalized.contains(app.name.lowercased().folding(options: [.diacriticInsensitive], locale: .current)) {
@@ -89,5 +151,16 @@ public struct IntentParser {
         }
 
         return .unknown(text)
+    }
+
+    private static func cleanQuery(_ query: String) -> String {
+        var q = query
+        let fillers = ["cho tôi", "giúp tôi", "bộ phim", "phim", "for me", "movie", "film"]
+        for f in fillers {
+            if let range = q.range(of: f, options: [.caseInsensitive, .diacriticInsensitive]) {
+                q.removeSubrange(range)
+            }
+        }
+        return q.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
