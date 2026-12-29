@@ -46,6 +46,7 @@ struct LoginView: View {
                         TextField(localization.localized("email"), text: $email)
                             .textFieldStyle(RoundedBorderTextFieldStyle())
                             .keyboardType(.emailAddress)
+                            .disableAutocorrection(true)
                             .autocapitalization(.none)
 
                         if mode != .forgotPassword {
@@ -105,8 +106,8 @@ struct LoginView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(Color.black)
-                            .foregroundColor(.white)
+                            .background(Color.primary)
+                            .foregroundColor(Color(UIColor.systemBackground))
                             .cornerRadius(12)
                         }
 
