@@ -437,5 +437,14 @@
   "feedback": "Phản hồi",
   "add_tv": "Thêm TV",
   "connection_logs": "Nhật ký kết nối",
-  "select": "Chọn"
+  "select": "Chọn",
+  "step_same_wifi": "Đảm bảo iPhone và Smart TV kết nối cùng mạng Wi-Fi.",
+  "step_local_network": "Cho phép quyền Mạng cục bộ trong Cài đặt iPhone > SmartClick.",
+  "step_discover_or_ip": "Dùng tìm TV tự động hoặc nhập địa chỉ IP của TV.",
+  "samsung_instructions": "Bấm Allow trên màn hình TV Samsung khi có thông báo.",
+  "lg_instructions": "Chấp nhận yêu cầu kết nối trên màn hình TV LG.",
+  "roku_instructions": "Bật Settings > System > Advanced system settings > Control by mobile apps > Enabled.",
+  "troubleshooting_title": "Không kết nối được?",
+  "troubleshooting_items": "• TV đang bật\n• Không dùng Wi-Fi khách\n• Tắt VPN trên iPhone\n• Kiểm tra lại IP\n• Gửi Nhật ký kết nối",
+  "feedback_empty_error": "Vui lòng nhập nội dung."
 }

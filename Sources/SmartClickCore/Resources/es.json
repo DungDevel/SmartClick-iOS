@@ -441,5 +441,14 @@
   "feedback": "Feedback",
   "add_tv": "Add TV",
   "connection_logs": "Connection Logs",
-  "select": "Select"
+  "select": "Select",
+  "step_same_wifi": "Ensure your iPhone and Smart TV are connected to the same Wi-Fi network.",
+  "step_local_network": "Allow Local Network permission in iPhone Settings > SmartClick.",
+  "step_discover_or_ip": "Use automatic TV discovery or enter TV IP address.",
+  "samsung_instructions": "Press 'Allow' on your Samsung TV screen when prompted.",
+  "lg_instructions": "Accept the connection request on your LG TV.",
+  "roku_instructions": "Enable Settings > System > Advanced system settings > Control by mobile apps > Enabled.",
+  "troubleshooting_title": "Cannot Connect?",
+  "troubleshooting_items": "• Ensure TV is powered on\n• Do not use guest Wi-Fi networks\n• Disable VPN on iPhone\n• Re-check TV IP address\n• Send Connection Logs for support",
+  "feedback_empty_error": "Please enter your feedback message."
 }
