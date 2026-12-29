@@ -11,5 +11,9 @@
         <string>_hap._tcp</string>
         <string>_smp._tcp</string>
     </array>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>SmartClick uses the microphone for voice search control of your Smart TV.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>SmartClick uses speech recognition to parse voice commands and control your Smart TV.</string>
 </dict>
 </plist>

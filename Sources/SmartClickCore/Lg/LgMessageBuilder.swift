@@ -59,6 +59,15 @@ public struct LgMessageBuilder {
         return buildSsapRequest(uri: "ssap://com.webos.service.ime/insertText", id: id, payload: payload)
     }
 
+    public static func buildLaunchAppRequest(appId: String, id: String) -> String? {
+        let payload: [String: Any] = ["id": appId]
+        return buildSsapRequest(uri: "ssap://system.launcher/launch", id: id, payload: payload)
+    }
+
+    public static func buildListAppsRequest(id: String) -> String? {
+        return buildSsapRequest(uri: "ssap://com.webos.applicationManager/listApps", id: id)
+    }
+
     public static func buildPointerButtonPayload(name: String) -> String {
         return "type:button\nname:\(name)\n\n"
     }

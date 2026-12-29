@@ -28,7 +28,10 @@ let package = Package(
         ),
         .target(
             name: "SmartClick",
-            dependencies: ["SmartClickCore"]
+            dependencies: ["SmartClickCore"],
+            resources: [
+                .process("Resources")
+            ]
         ),
     ]
 )

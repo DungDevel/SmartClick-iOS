@@ -7,7 +7,7 @@ struct AppsView: View {
     @State private var apps: [TvAppModel] = []
     @State private var isLoading: Bool = true
     @State private var errorMessage: String? = nil
-    @State private var isConnected: Bool = true // or check active connection state
+    @State private var isConnected: Bool = true
 
     var body: some View {
         NavigationView {
@@ -53,7 +53,6 @@ struct AppsView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
-                            // Ad Banner placeholder as per Figma
                             HStack {
                                 Image(systemName: "megaphone.fill")
                                     .foregroundColor(.accentColor)
@@ -110,9 +109,16 @@ struct AppsView: View {
     private func loadApps() {
         isLoading = true
         errorMessage = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            isLoading = false
-            apps = ChannelCatalog.loadChannels()
+
+        var jsonStr: String? = nil
+        if let url = Bundle.main.url(forResource: "channels", withExtension: "json"),
+           let content = try? String(contentsOf: url, encoding: .utf8) {
+            jsonStr = content
+        }
+
+        DispatchQueue.main.async {
+            self.isLoading = false
+            self.apps = ChannelCatalog.loadChannels(jsonString: jsonStr)
         }
     }
 
@@ -122,7 +128,13 @@ struct AppsView: View {
             ConnectionLogStore.shared.addLog("Apps: App \(app.name) not supported on \(tvProtocol)")
             return
         }
-        ConnectionLogStore.shared.addLog("Apps: Launching \(app.name) (ID: \(appId)) on \(tvProtocol)")
+
+        if tvProtocol == "samsung" {
+            // Samsung: experimental, unverified (Android does not natively support direct WS app launching by ID).
+            ConnectionLogStore.shared.addLog("Apps [Experimental/Unverified]: Attempting launch of Samsung app \(app.name) (ID: \(appId))")
+        } else {
+            ConnectionLogStore.shared.addLog("Apps: Launching LG app \(app.name) (ID: \(appId))")
+        }
     }
 }
 #endif
