@@ -2,6 +2,11 @@
 import SwiftUI
 import SmartClickCore
 
+struct AlertItem: Identifiable {
+    let id = UUID()
+    let message: String
+}
+
 struct SettingsView: View {
     @ObservedObject var localization = LocalizationManager.shared
     @AppStorage("isDarkMode") private var isDarkMode: Bool = false
@@ -56,8 +61,8 @@ struct SettingsView: View {
                                         .foregroundColor(.secondary)
                                 }
                                 Spacer()
-                                if device.isActive {
-                                    Text("Active")
+                                if !isPremium && device.isActive {
+                                    Text("Connected")
                                         .font(.caption2.bold())
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
@@ -123,6 +128,21 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(header: Text("Help & Support")) {
+                    NavigationLink(destination: HowToConnectView()) {
+                        Label("How to Connect", systemImage: "questionmark.circle")
+                    }
+                    NavigationLink(destination: FeedbackView()) {
+                        Label("Feedback", systemImage: "bubble.left.and.bubble.right")
+                    }
+                    NavigationLink(destination: PrivacyPolicyView()) {
+                        Label("Privacy Policy", systemImage: "lock.shield")
+                    }
+                    NavigationLink(destination: TermsView()) {
+                        Label("Terms & Conditions", systemImage: "doc.text")
+                    }
+                }
+
                 Section(header: Text("Account")) {
                     HStack {
                         Image(systemName: "person.circle.fill")
@@ -144,9 +164,15 @@ struct SettingsView: View {
                     })
                 }
 
-                Section(header: Text("Appearance")) {
+                Section(header: Text("Appearance & Preferences")) {
                     Toggle(isOn: $isDarkMode) {
-                        Label("Dark Mode", systemImage: "moon.fill")
+                        Label(isDarkMode ? "Galaxy Dark" : "Clean Light", systemImage: isDarkMode ? "moon.fill" : "sun.max.fill")
+                    }
+                    HStack {
+                        Label("Haptic Feedback", systemImage: "iphone.radiowaves.left.and.right")
+                        Spacer()
+                        Text("SpringField")
+                            .foregroundColor(.secondary)
                     }
                 }
             }
@@ -199,10 +225,5 @@ struct SettingsView: View {
             }
         }
     }
-}
-
-struct AlertItem: Identifiable {
-    let id = UUID()
-    let message: String
 }
 #endif

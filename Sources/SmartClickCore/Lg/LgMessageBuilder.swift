@@ -51,6 +51,14 @@ public struct LgMessageBuilder {
         return jsonString
     }
 
+    public static func buildInsertTextRequest(text: String, id: String) -> String? {
+        let payload: [String: Any] = [
+            "text": text,
+            "replace": 0
+        ]
+        return buildSsapRequest(uri: "ssap://com.webos.service.ime/insertText", id: id, payload: payload)
+    }
+
     public static func buildPointerButtonPayload(name: String) -> String {
         return "type:button\nname:\(name)\n\n"
     }

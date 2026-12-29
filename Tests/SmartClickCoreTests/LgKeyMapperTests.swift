@@ -18,5 +18,9 @@ final class LgKeyMapperTests: XCTestCase {
 
         let btn = LgMessageBuilder.buildPointerButtonPayload(name: "ENTER")
         XCTAssertEqual(btn, "type:button\nname:ENTER\n\n")
+
+        let textReq = LgMessageBuilder.buildInsertTextRequest(text: "Hello", id: "1")
+        XCTAssertNotNil(textReq)
+        XCTAssertTrue(textReq!.contains("Hello"))
     }
 }

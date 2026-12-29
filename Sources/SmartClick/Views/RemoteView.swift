@@ -5,13 +5,38 @@ import SmartClickCore
 struct RemoteView<T: ITvController>: View {
     @ObservedObject var controller: T
     @State private var ipInput: String = "192.168.1.50"
+    @State private var typedText: String = ""
 
     var body: some View {
         VStack(spacing: 16) {
             // Connection Status & Manual IP Input Banner
             connectionHeader
 
-            // Mode Selector Segmented Control (only when connected or interactive)
+            // Keyboard Text Input Bar (Part 2)
+            HStack(spacing: 8) {
+                TextField("Type text to send to TV...", text: $typedText)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                Button("Send") {
+                    if !typedText.isEmpty {
+                        send(.text(typedText))
+                        typedText = ""
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button(action: { send(.backspace) }) {
+                    Image(systemName: "delete.left")
+                }
+                .buttonStyle(.bordered)
+
+                Button("↵") {
+                    send(.enter)
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(.horizontal)
+
+            // Mode Selector Segmented Control
             Picker("Input Mode", selection: $controller.inputMode) {
                 ForEach(RemoteInputMode.allCases) { mode in
                     Text(mode.rawValue).tag(mode)
@@ -101,7 +126,6 @@ struct RemoteView<T: ITvController>: View {
             }
             .padding(.horizontal)
 
-            // Manual IP Input if disconnected or error
             if case .disconnected = controller.connectionState {
                 HStack(spacing: 10) {
                     TextField("TV IP Address", text: $ipInput)
@@ -129,7 +153,6 @@ struct RemoteView<T: ITvController>: View {
         .padding(.top, 8)
     }
 
-    // MARK: - D-Pad Mode Content
     private var dpadContent: some View {
         VStack(spacing: 20) {
             ZStack {
@@ -258,7 +281,7 @@ struct RemoteView<T: ITvController>: View {
                             if let digit = Int(key) {
                                 send(.numpad(digit))
                             } else if key == "⌫" {
-                                send(.delete)
+                                send(.backspace)
                             } else {
                                 send(.home)
                             }

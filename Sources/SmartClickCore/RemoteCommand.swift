@@ -23,5 +23,8 @@ public enum RemoteCommand: Hashable, Sendable {
     case delete
     case screenshot
     case config
+    case text(String)
+    case backspace
+    case enter
     case unknown(String)
 }

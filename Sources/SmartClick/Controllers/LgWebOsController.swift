@@ -22,6 +22,7 @@ public class LgWebOsController: ObservableObject, ITvController {
     private var urlSession: URLSession? = nil
     private var commandIdCounter = 1
     private var currentIp: String = ""
+    private var isConnectedOnce: Bool = false
 
     public init() {
         self.clientKey = KeychainHelper.shared.read(key: "lg_client_key")
@@ -58,7 +59,7 @@ public class LgWebOsController: ObservableObject, ITvController {
                 try await self.performConnection(ipAddress: ipAddress)
             }
         } catch {
-            ConnectionLogStore.shared.addLog("LGTV: Connection failed after retries: \(error.localizedDescription)")
+            ConnectionLogStore.shared.addLog("LGTV: Connection failed: \(error.localizedDescription)")
             connectionState = .error(message: error.localizedDescription)
             feedbackMessage = "Connection failed: \(error.localizedDescription)"
         }
@@ -105,9 +106,33 @@ public class LgWebOsController: ObservableObject, ITvController {
         pointerSocketTask = nil
         connectionState = .disconnected
         feedbackMessage = "Disconnected"
+        isConnectedOnce = false
     }
 
     public func sendCommand(_ command: RemoteCommand) async {
+        switch command {
+        case .text(let str):
+            let reqId = "\(commandIdCounter)"
+            commandIdCounter += 1
+            guard let jsonString = LgMessageBuilder.buildInsertTextRequest(text: str, id: reqId) else { return }
+            try? await webSocketTask?.send(.string(jsonString))
+            ConnectionLogStore.shared.addLog("LGTV: Sent text \(str)")
+            feedbackMessage = "Sent text: \(str)"
+            return
+        case .backspace:
+            let payload = LgMessageBuilder.buildPointerButtonPayload(name: "BACKSPACE")
+            try? await pointerSocketTask?.send(.string(payload))
+            feedbackMessage = "Backspace"
+            return
+        case .enter:
+            let payload = LgMessageBuilder.buildPointerButtonPayload(name: "ENTER")
+            try? await pointerSocketTask?.send(.string(payload))
+            feedbackMessage = "Enter"
+            return
+        default:
+            break
+        }
+
         let mapping = LgKeyMapper.mapCommand(command)
 
         if let uri = mapping.uri {
@@ -121,6 +146,7 @@ public class LgWebOsController: ObservableObject, ITvController {
             } catch {
                 ConnectionLogStore.shared.addLog("LGTV: Failed to send command")
                 feedbackMessage = "Failed to send command"
+                handleConnectionLoss()
             }
         } else if let pointerKey = mapping.pointerKey {
             let payload = LgMessageBuilder.buildPointerButtonPayload(name: pointerKey)
@@ -135,6 +161,17 @@ public class LgWebOsController: ObservableObject, ITvController {
         } else {
             ConnectionLogStore.shared.addLog("LGTV: Command not supported: \(command)")
             feedbackMessage = "Command not supported on LG TV"
+        }
+    }
+
+    private func handleConnectionLoss() {
+        if isConnectedOnce, !currentIp.isEmpty {
+            ConnectionLogStore.shared.addLog("LGTV: Connection dropped unexpectedly. Attempting auto-reconnect...")
+            Task {
+                try? await RetryManager.retryOperation(maxAttempts: 5, delay: 2.0) {
+                    try await self.performConnection(ipAddress: self.currentIp)
+                }
+            }
         }
     }
 
@@ -162,6 +199,7 @@ public class LgWebOsController: ObservableObject, ITvController {
                     ConnectionLogStore.shared.addLog("LGTV: WebSocket error: \(error.localizedDescription)")
                     self.connectionState = .error(message: error.localizedDescription)
                     self.feedbackMessage = "Connection error"
+                    self.handleConnectionLoss()
                 @unknown default:
                     break
                 }
@@ -186,6 +224,7 @@ public class LgWebOsController: ObservableObject, ITvController {
             }
             connectionState = .connected(deviceName: "LG webOS TV")
             feedbackMessage = "Connected to LG webOS TV"
+            isConnectedOnce = true
             ConnectionLogStore.shared.addLog("LGTV: Connected successfully")
 
             requestPointerInputSocket(task: task)
