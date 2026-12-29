@@ -1,16 +1,18 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import SmartClickCore
+import UIKit
 
 struct CastView: View {
     @State private var isCasting: Bool = false
     @State private var castUrl: String? = nil
     @State private var selectedMediaName: String = "Sample Video.mp4"
+    @State private var backgroundAlertMessage: String? = nil
+    @State private var observerToken: NSObjectProtocol? = nil
 
     var body: some View {
         NavigationView {
             VStack(spacing: 24) {
-                // Ad Banner / Native Ad placeholder as per Figma notes
                 HStack {
                     Image(systemName: "megaphone.fill")
                         .foregroundColor(.accentColor)
@@ -44,12 +46,16 @@ struct CastView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
 
+                if let msg = backgroundAlertMessage {
+                    Text(msg)
+                        .font(.caption.bold())
+                        .foregroundColor(.orange)
+                        .padding(.horizontal)
+                }
+
                 if isCasting {
                     Button(action: {
-                        LocalMediaServer.shared.stopServer()
-                        isCasting = false
-                        castUrl = nil
-                        ConnectionLogStore.shared.addLog("Cast: Stopped casting session")
+                        stopCastingSession(reason: "User stopped casting")
                     }) {
                         Label("Stop Casting", systemImage: "stop.fill")
                             .font(.headline)
@@ -65,6 +71,7 @@ struct CastView: View {
                         let url = LocalMediaServer.shared.startServer(filePath: selectedMediaName)
                         castUrl = url
                         isCasting = true
+                        backgroundAlertMessage = nil
                         ConnectionLogStore.shared.addLog("Cast: Started casting media with secure random token URL")
                     }) {
                         Label("Select & Cast Media", systemImage: "play.circle.fill")
@@ -81,7 +88,29 @@ struct CastView: View {
                 Spacer()
             }
             .navigationTitle("Cast")
+            .onAppear {
+                observerToken = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+                    Task { @MainActor in
+                        if isCasting {
+                            stopCastingSession(reason: "Casting stopped because app entered background / suspended.")
+                        }
+                    }
+                }
+            }
+            .onDisappear {
+                if let token = observerToken {
+                    NotificationCenter.default.removeObserver(token)
+                }
+            }
         }
+    }
+
+    private func stopCastingSession(reason: String) {
+        LocalMediaServer.shared.stopServer()
+        isCasting = false
+        castUrl = nil
+        backgroundAlertMessage = reason
+        ConnectionLogStore.shared.addLog("Cast: \(reason)")
     }
 }
 #endif
