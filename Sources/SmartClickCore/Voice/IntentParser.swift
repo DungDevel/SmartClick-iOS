@@ -64,6 +64,10 @@ public struct IntentParser {
                 return .unknown(text)
             }
             let appPart = String(trimmedText[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let appWords = appPart.lowercased().components(separatedBy: " ")
+            if appWords.contains(where: { negationPrefixWords.contains($0) }) {
+                return .unknown(text)
+            }
             let rawQuery = String(trimmedText[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
             let cleanedQuery = cleanQuery(rawQuery)
 
@@ -168,43 +172,74 @@ public struct IntentParser {
         return .unknown(text)
     }
 
+    private static let negationPrefixWords = ["đừng", "không", "chưa", "chẳng", "not", "don't", "dont", "never"]
+
     public static func parseAll(_ text: String, language: String = "en") -> [ParsedIntent] {
         let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = trimmedText.lowercased()
 
-        let isSearchCommand = lower.contains(" tìm ") || lower.contains(" tìm kiếm ") || lower.hasPrefix("tìm ") || lower.hasPrefix("tìm kiếm ") ||
-                              lower.contains(" search ") || lower.contains(" search for ") || lower.contains(" find ") || lower.hasPrefix("search ") || lower.hasPrefix("find ")
-
-        if isSearchCommand {
-            let count = extractCount(from: trimmedText)
-            let intent = parse(trimmedText, language: language)
-            return [ParsedIntent(intent: intent, count: count)]
+        // Câu mở đầu bằng phủ định thì không thực hiện vế nào
+        if ["đừng ", "không ", "do not ", "don't ", "never "].contains(where: { lower.hasPrefix($0) }) {
+            return [ParsedIntent(intent: .unknown(trimmedText), count: 1)]
         }
 
-        let separators = [" và ", " rồi ", " sau đó ", " and ", " then "]
-        var chunks = [trimmedText]
-        for sep in separators {
-            var newChunks: [String] = []
-            for chunk in chunks {
-                let parts = chunk.components(separatedBy: sep)
-                for part in parts {
-                    let p = part.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !p.isEmpty {
-                        newChunks.append(p)
-                    }
-                }
+        var segments: [String] = []
+        for (separator, part) in splitCommands(trimmedText) {
+            guard let previous = segments.last else {
+                segments.append(part)
+                continue
             }
-            chunks = newChunks
+            let partLower = part.lowercased()
+            let mergeSearchIntoApp = startsWithSearch(partLower) && isOpenApp(parse(previous, language: language))
+            let isPartOfTitle = isSearch(previous.lowercased())
+                && !startsWithSearch(partLower)
+                && !partLower.hasPrefix("mở ") && !partLower.hasPrefix("open ")
+                && parse(part, language: language) == .unknown(part)
+
+            if mergeSearchIntoApp || isPartOfTitle {
+                segments[segments.count - 1] = previous + separator + part
+            } else {
+                segments.append(part)
+            }
         }
 
-        var results: [ParsedIntent] = []
-        for chunk in chunks {
-            let count = extractCount(from: chunk)
-            let intent = parse(chunk, language: language)
-            results.append(ParsedIntent(intent: intent, count: count))
+        return segments.map {
+            ParsedIntent(intent: parse($0, language: language), count: extractCount(from: $0))
         }
+    }
 
-        return results
+    /// Tách câu theo liên từ, giữ lại liên từ đứng trước mỗi phần để ghép lại khi cần
+    private static func splitCommands(_ text: String) -> [(String, String)] {
+        let separators = [" sau đó ", " và ", " rồi ", " and ", " then "]
+        var result: [(String, String)] = []
+        var rest = text[...]
+        var previousSeparator = ""
+        while true {
+            let next = separators
+                .compactMap { rest.range(of: $0, options: .caseInsensitive) }
+                .min { $0.lowerBound < $1.lowerBound }
+            let part = String(next.map { rest[..<$0.lowerBound] } ?? rest)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !part.isEmpty {
+                result.append((previousSeparator, part))
+            }
+            guard let range = next else { return result }
+            previousSeparator = String(rest[range])
+            rest = rest[range.upperBound...]
+        }
+    }
+
+    private static func startsWithSearch(_ lower: String) -> Bool {
+        ["tìm ", "search ", "find "].contains { lower.hasPrefix($0) }
+    }
+
+    private static func isSearch(_ lower: String) -> Bool {
+        startsWithSearch(lower) || [" tìm ", " search ", " find "].contains { lower.contains($0) }
+    }
+
+    private static func isOpenApp(_ intent: VoiceIntent) -> Bool {
+        if case .openApp = intent { return true }
+        return false
     }
 
     private static func extractCount(from text: String) -> Int {
@@ -259,12 +294,22 @@ public struct IntentParser {
 
     private static func cleanQuery(_ query: String) -> String {
         var q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let prefixesToStrip = ["cho tôi ", "giúp tôi ", "bộ phim ", "phim ", "for me ", "movie ", "film "]
-        for p in prefixesToStrip {
-            if q.lowercased().hasPrefix(p) {
-                q = String(q[q.index(q.startIndex, offsetBy: p.count)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let leading = ["cho tôi ", "giúp tôi ", "bộ phim ", "phim ", "for me ", "the movie ", "movie ", "film "]
+        var removed = true
+        while removed {
+            removed = false
+            for f in leading {
+                if let range = q.range(of: f, options: [.caseInsensitive, .anchored]) {
+                    q.removeSubrange(range)
+                    removed = true
+                }
             }
         }
-        return q
+        for s in [" cho tôi", " giúp tôi", " for me"] {
+            if let range = q.range(of: s, options: [.caseInsensitive, .anchored, .backwards]) {
+                q.removeSubrange(range)
+            }
+        }
+        return q.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

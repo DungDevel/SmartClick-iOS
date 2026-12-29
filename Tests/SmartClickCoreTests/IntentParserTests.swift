@@ -75,6 +75,22 @@ final class IntentParserTests: XCTestCase {
         ])
     }
 
+    func testParseAllSearchMixedWithOtherCommands() {
+        XCTAssertEqual(IntentParser.parseAll("tăng âm lượng và tìm phim Spiderman", language: "vi"), [
+            ParsedIntent(intent: .volumeUp),
+            ParsedIntent(intent: .search("Spiderman"))
+        ])
+        XCTAssertEqual(IntentParser.parseAll("Mở YouTube và tìm phim Spiderman rồi tăng âm lượng 5 lần", language: "vi"), [
+            ParsedIntent(intent: .openAppAndSearch(app: "youtube", query: "Spiderman")),
+            ParsedIntent(intent: .volumeUp, count: 5)
+        ])
+        XCTAssertEqual(IntentParser.parseAll("đừng tăng âm lượng và tắt tiếng", language: "vi"), [
+            ParsedIntent(intent: .unknown("đừng tăng âm lượng và tắt tiếng"))
+        ])
+        XCTAssertEqual(IntentParser.parse("hãy đừng mở Netflix và tìm Spiderman", language: "vi"),
+                       .unknown("hãy đừng mở Netflix và tìm Spiderman"))
+    }
+
     func testNegationHandling() {
         // Negated commands should return .unknown instead of executing the command
         XCTAssertEqual(IntentParser.parse("không tăng âm lượng", language: "vi"), .unknown("không tăng âm lượng"))

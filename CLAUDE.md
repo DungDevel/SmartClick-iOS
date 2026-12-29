@@ -25,3 +25,4 @@ wsl -d Ubuntu -- bash -lc "cd /mnt/e/smartclick/ios/SmartClick && swift test && 
 - **Việc còn dở / Nợ kỹ thuật**:
   - Voice Search & Cast hiển thị "Sắp hỗ trợ" (giữ nguyên theo yêu cầu).
   - Nghiệm thu trên phần cứng thiết bị TV thật (Samsung Tizen, LG webOS) cần máy Mac / thiết bị thật trong mạng LAN.
+- Trước khi sửa file, xem git log; không hoàn tác các commit sửa tay (đã từng ghi đè cleanQuery và kiểm tra phủ định).
