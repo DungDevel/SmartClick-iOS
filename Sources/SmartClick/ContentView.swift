@@ -4,6 +4,7 @@ import SmartClickCore
 
 struct ContentView: View {
     @AppStorage("isLoggedIn") private var isLoggedIn: Bool = false
+    @AppStorage("isOnboardingCompleted") private var isOnboardingCompleted: Bool = false
     @AppStorage("isDarkMode") private var isDarkMode: Bool = false
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
 
@@ -12,8 +13,8 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if !isLoggedIn {
-                LoginView(isLoggedIn: $isLoggedIn)
+            if !isOnboardingCompleted || !isLoggedIn {
+                OnboardingContainerView(isOnboardingCompleted: $isOnboardingCompleted)
             } else {
                 TabView {
                     NavigationView {
@@ -50,6 +51,15 @@ struct ContentView: View {
                         .tabItem {
                             Label("Settings", systemImage: "gearshape.fill")
                         }
+                }
+                .onAppear {
+                    // Auto-connect to active saved TV on launch if connected state is disconnected
+                    if case .disconnected = samsungController.connectionState {
+                        print("📺 [AppStartup] Auto-connecting to saved active Samsung TV at \(samsungController.manualIpInput)")
+                        Task {
+                            await samsungController.connect(ipAddress: samsungController.manualIpInput)
+                        }
+                    }
                 }
             }
         }
