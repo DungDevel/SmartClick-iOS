@@ -22,6 +22,7 @@ public struct VoiceSearchView<T: ITvController>: View {
     @State private var serviceUnavailable: Bool = false
     @State private var pendingQueryToType: String? = nil
     @State private var commandResults: [CommandResultItem] = []
+    @State private var commandTask: Task<Void, Never>? = nil
 
     @State private var audioEngine = AVAudioEngine()
     @State private var speechRecognizer: SFSpeechRecognizer?
@@ -205,6 +206,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             setupAndStart()
         }
         .onDisappear {
+            commandTask?.cancel()
             session.closeSession()
             stopRecording()
         }
@@ -250,7 +252,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         }
 
         session.onSendCommand = { intent in
-            Task { @MainActor in
+            commandTask = Task { @MainActor in
                 let parsedIntents = IntentParser.parseAll(recognizedText, language: localization.currentLanguage.rawValue)
                 await executeParsedIntents(parsedIntents)
             }
@@ -382,6 +384,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         var connectionLost = false
 
         for item in parsedIntents {
+            if Task.isCancelled { return }
             guard case .connected = controller.connectionState else {
                 connectionLost = true
                 let desc = description(for: item.intent, count: item.count)
@@ -407,6 +410,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             switch item.intent {
             case .volumeUp:
                 for _ in 0..<item.count {
+                    if Task.isCancelled { return }
                     guard case .connected = controller.connectionState else {
                         connectionLost = true
                         break
@@ -416,6 +420,7 @@ public struct VoiceSearchView<T: ITvController>: View {
                 }
             case .volumeDown:
                 for _ in 0..<item.count {
+                    if Task.isCancelled { return }
                     guard case .connected = controller.connectionState else {
                         connectionLost = true
                         break
@@ -429,7 +434,7 @@ public struct VoiceSearchView<T: ITvController>: View {
                     connectionLost = true
                     break
                 }
-                await controller.sendCommand(.mute)
+                await controller.sendCommand(.muteOn)
                 try? await Task.sleep(nanoseconds: 300_000_000)
             case .home:
                 await controller.sendCommand(.home)
@@ -501,7 +506,7 @@ public struct VoiceSearchView<T: ITvController>: View {
                 }
             case .search(let query):
                 pendingQueryToType = query
-                status = localization.localized("cmd_status_sent")
+                status = "…"
             case .unknown:
                 status = localization.localized("cmd_status_unsupported")
             }

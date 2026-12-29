@@ -152,6 +152,21 @@ public class LgWebOsController: ObservableObject, ITvController {
         }
 
         switch command {
+        case .mute, .muteOn, .muteOff:
+            let muted = command == .mute ? !isMuted : command == .muteOn
+            let reqId = "\(commandIdCounter)"
+            commandIdCounter += 1
+            guard let json = LgMessageBuilder.buildSsapRequest(uri: "ssap://audio/setMute", id: reqId, payload: ["mute": muted]) else { return }
+            do {
+                try await webSocketTask?.send(.string(json))
+                isMuted = muted
+                feedbackMessage = "Sent: \(command)"
+                ConnectionLogStore.shared.addLog("LGTV: Sent setMute \(muted)")
+            } catch {
+                feedbackMessage = "Failed to send command"
+                handleConnectionLoss()
+            }
+            return
         case .text(let str):
             let reqId = "\(commandIdCounter)"
             commandIdCounter += 1
