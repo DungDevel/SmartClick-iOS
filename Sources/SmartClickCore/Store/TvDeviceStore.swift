@@ -1,49 +1,90 @@
 import Foundation
+#if canImport(Combine)
+import Combine
+public class TvDeviceStoreBase: ObservableObject, @unchecked Sendable {
+    public init() {}
+}
+#else
+public class TvDeviceStoreBase: @unchecked Sendable {
+    public init() {}
+}
+#endif
 
-public final class TvDeviceStore: @unchecked Sendable {
+public final class TvDeviceStore: TvDeviceStoreBase, @unchecked Sendable {
     public static let shared = TvDeviceStore()
     private let userDefaultsKey = "saved_tv_devices_list"
 
-    public var devices: [SavedTvDevice] {
-        get {
+    #if canImport(Combine)
+    @Published public var devices: [SavedTvDevice] {
+        didSet {
+            saveToUserDefaults()
+        }
+    }
+
+    @Published public var isPremium: Bool {
+        didSet {
             #if canImport(Foundation)
-            guard let data = UserDefaults.standard.data(forKey: userDefaultsKey),
-                  let decoded = try? JSONDecoder().decode([SavedTvDevice].self, from: data) else {
-                return []
-            }
-            return decoded
-            #else
-            return []
+            UserDefaults.standard.set(isPremium, forKey: "is_premium_user")
             #endif
         }
-        set {
-            #if canImport(Foundation)
-            if let encoded = try? JSONEncoder().encode(newValue) {
-                UserDefaults.standard.set(encoded, forKey: userDefaultsKey)
-            }
-            #endif
+    }
+    #else
+    public var devices: [SavedTvDevice] {
+        didSet {
+            saveToUserDefaults()
         }
     }
 
     public var isPremium: Bool {
-        get {
+        didSet {
             #if canImport(Foundation)
-            return UserDefaults.standard.bool(forKey: "is_premium_user")
-            #else
-            return false
-            #endif
-        }
-        set {
-            #if canImport(Foundation)
-            UserDefaults.standard.set(newValue, forKey: "is_premium_user")
+            UserDefaults.standard.set(isPremium, forKey: "is_premium_user")
             #endif
         }
     }
+    #endif
 
     public var maxFreeDevices: Int = 1
 
-    public init(isPremium: Bool = false) {
-        self.isPremium = isPremium
+    public init(isPremium: Bool? = nil) {
+        #if canImport(Foundation)
+        let initialPremium: Bool
+        if let initial = isPremium {
+            initialPremium = initial
+            UserDefaults.standard.set(initial, forKey: "is_premium_user")
+        } else {
+            initialPremium = UserDefaults.standard.bool(forKey: "is_premium_user")
+        }
+        #else
+        let initialPremium = isPremium ?? false
+        #endif
+
+        #if canImport(Combine)
+        self.isPremium = initialPremium
+        #else
+        self.isPremium = initialPremium
+        #endif
+
+        #if canImport(Foundation)
+        if let data = UserDefaults.standard.data(forKey: userDefaultsKey),
+           let decoded = try? JSONDecoder().decode([SavedTvDevice].self, from: data) {
+            self.devices = decoded
+        } else {
+            self.devices = []
+        }
+        #else
+        self.devices = []
+        #endif
+
+        super.init()
+    }
+
+    private func saveToUserDefaults() {
+        #if canImport(Foundation)
+        if let encoded = try? JSONEncoder().encode(devices) {
+            UserDefaults.standard.set(encoded, forKey: userDefaultsKey)
+        }
+        #endif
     }
 
     public enum StoreError: Error, Equatable {
@@ -58,6 +99,11 @@ public final class TvDeviceStore: @unchecked Sendable {
         }
         var newDevice = device
         if current.isEmpty || current.allSatisfy({ !$0.isActive }) {
+            newDevice.isActive = true
+        } else {
+            for i in 0..<current.count {
+                current[i].isActive = false
+            }
             newDevice.isActive = true
         }
         current.append(newDevice)
@@ -87,6 +133,29 @@ public final class TvDeviceStore: @unchecked Sendable {
         }
         current[index].name = newName
         devices = current
+    }
+
+    public func updateDeviceIp(id: String, ipAddress: String) {
+        var current = devices
+        if let index = current.firstIndex(where: { $0.id == id }) {
+            current[index].ipAddress = ipAddress
+            devices = current
+        }
+    }
+
+    public func updateActiveDeviceIp(_ ipAddress: String) {
+        var current = devices
+        if let index = current.firstIndex(where: { $0.isActive }) {
+            current[index].ipAddress = ipAddress
+            devices = current
+        } else if let firstIndex = current.indices.first {
+            current[firstIndex].ipAddress = ipAddress
+            current[firstIndex].isActive = true
+            devices = current
+        } else {
+            let newDev = SavedTvDevice(name: "Smart TV", ipAddress: ipAddress, protocolType: "samsung", isActive: true)
+            try? addDevice(newDev)
+        }
     }
 
     public func activateDevice(id: String) {

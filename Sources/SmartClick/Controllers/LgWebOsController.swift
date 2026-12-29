@@ -13,7 +13,7 @@ public class LgWebOsController: ObservableObject, ITvController {
     @Published public var isMuted: Bool = false
     @Published public var powerState: Bool = true
     @Published public var feedbackMessage: String? = nil
-    @Published public var manualIpInput: String = "192.168.1.50"
+    @Published public var manualIpInput: String = ""
     @Published public var installedApps: [LgInstalledApp] = []
 
     private var clientKey: String? = nil
@@ -24,6 +24,9 @@ public class LgWebOsController: ObservableObject, ITvController {
     private var commandIdCounter = 1
     private var currentIp: String = ""
     private var isConnectedOnce: Bool = false
+    private var isRetrying: Bool = false
+    private var connectionSessionId: UUID = UUID()
+    private var retryTask: Task<Void, Never>? = nil
 
     public init() {
         self.clientKey = KeychainHelper.shared.read(key: "lg_client_key")
@@ -37,7 +40,13 @@ public class LgWebOsController: ObservableObject, ITvController {
             Task { @MainActor in
                 guard let self = self else { return }
                 ConnectionLogStore.shared.addLog("LGTV: App returned to foreground. Checking connection state...")
-                if case .disconnected = self.connectionState, !self.currentIp.isEmpty {
+                let shouldReconnect: Bool = {
+                    switch self.connectionState {
+                    case .disconnected, .error: return true
+                    default: return false
+                    }
+                }()
+                if shouldReconnect, !self.currentIp.isEmpty, self.isConnectedOnce {
                     ConnectionLogStore.shared.addLog("LGTV: Reconnecting to active IP \(self.currentIp)...")
                     await self.connect(ipAddress: self.currentIp)
                 }
@@ -51,14 +60,15 @@ public class LgWebOsController: ObservableObject, ITvController {
 
     public func connect(ipAddress: String) async {
         self.currentIp = ipAddress
+        self.connectionSessionId = UUID()
+        retryTask?.cancel()
+        retryTask = nil
         connectionState = .connecting
         feedbackMessage = "Connecting to LG TV at \(ipAddress)..."
         ConnectionLogStore.shared.addLog("LGTV: Connecting to IP \(ipAddress)")
 
         do {
-            try await RetryManager.retryOperation(maxAttempts: 3, delay: 1.0) {
-                try await self.performConnection(ipAddress: ipAddress)
-            }
+            try await performConnection(ipAddress: ipAddress)
         } catch {
             ConnectionLogStore.shared.addLog("LGTV: Connection failed: \(error.localizedDescription)")
             connectionState = .error(message: error.localizedDescription)
@@ -96,11 +106,14 @@ public class LgWebOsController: ObservableObject, ITvController {
         task.resume()
 
         sendRegisterMessage(task: task)
-        listenForMainMessages(task: task)
+        listenForMainMessages(task: task, sessionId: connectionSessionId)
     }
 
     public func disconnect() async {
         ConnectionLogStore.shared.addLog("LGTV: Disconnecting user session...")
+        connectionSessionId = UUID()
+        retryTask?.cancel()
+        retryTask = nil
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
         pointerSocketTask?.cancel(with: .normalClosure, reason: nil)
@@ -108,6 +121,7 @@ public class LgWebOsController: ObservableObject, ITvController {
         connectionState = .disconnected
         feedbackMessage = "Disconnected"
         isConnectedOnce = false
+        isRetrying = false
     }
 
     public func sendCommand(_ command: RemoteCommand) async {
@@ -174,13 +188,25 @@ public class LgWebOsController: ObservableObject, ITvController {
     }
 
     private func handleConnectionLoss() {
-        if isConnectedOnce, !currentIp.isEmpty {
-            ConnectionLogStore.shared.addLog("LGTV: Connection dropped unexpectedly. Attempting auto-reconnect...")
-            Task {
-                try? await RetryManager.retryOperation(maxAttempts: 5, delay: 2.0) {
-                    try await self.performConnection(ipAddress: self.currentIp)
+        guard isConnectedOnce, !currentIp.isEmpty, !isRetrying else { return }
+        isRetrying = true
+        let ip = currentIp
+        let sessionId = connectionSessionId
+        ConnectionLogStore.shared.addLog("LGTV: Connection dropped unexpectedly. Attempting auto-reconnect (max 5 attempts)...")
+        retryTask = Task { @MainActor in
+            do {
+                try await RetryManager.retryOperation(maxAttempts: 5, delay: 2.0) {
+                    try Task.checkCancellation()
+                    let isValid = await MainActor.run {
+                        self.connectionSessionId == sessionId && self.isConnectedOnce
+                    }
+                    guard isValid else { throw URLError(.cancelled) }
+                    try await self.performConnection(ipAddress: ip)
                 }
+            } catch {
+                ConnectionLogStore.shared.addLog("LGTV: Auto-reconnect failed after 5 attempts: \(error.localizedDescription)")
             }
+            self.isRetrying = false
         }
     }
 
@@ -191,10 +217,10 @@ public class LgWebOsController: ObservableObject, ITvController {
         }
     }
 
-    private func listenForMainMessages(task: URLSessionWebSocketTask) {
+    private func listenForMainMessages(task: URLSessionWebSocketTask, sessionId: UUID) {
         task.receive { [weak self] result in
             Task { @MainActor in
-                guard let self = self else { return }
+                guard let self = self, self.connectionSessionId == sessionId else { return }
                 switch result {
                 case .success(let message):
                     switch message {
@@ -203,7 +229,7 @@ public class LgWebOsController: ObservableObject, ITvController {
                     default:
                         break
                     }
-                    self.listenForMainMessages(task: task)
+                    self.listenForMainMessages(task: task, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("LGTV: WebSocket error: \(error.localizedDescription)")
                     self.connectionState = .error(message: error.localizedDescription)
@@ -234,6 +260,7 @@ public class LgWebOsController: ObservableObject, ITvController {
             connectionState = .connected(deviceName: "LG webOS TV")
             feedbackMessage = "Connected to LG webOS TV"
             isConnectedOnce = true
+            isRetrying = false
             ConnectionLogStore.shared.addLog("LGTV: Connected successfully")
 
             requestPointerInputSocket(task: task)

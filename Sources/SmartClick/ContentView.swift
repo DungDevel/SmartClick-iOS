@@ -10,6 +10,7 @@ struct ContentView: View {
 
     @StateObject private var samsungController = SamsungTizenController()
     @StateObject private var lgController = LgWebOsController()
+    @ObservedObject private var deviceStore = TvDeviceStore.shared
 
     var body: some View {
         Group {
@@ -53,23 +54,39 @@ struct ContentView: View {
                         }
                 }
                 .onAppear {
-                    // Auto-connect on app launch using the correct driver based on saved TV's protocol
-                    print("📺 [AppStartup] Connecting with active driver protocol: \(tvProtocol)")
-                    Task {
-                        if tvProtocol == "samsung" {
-                            if case .disconnected = samsungController.connectionState {
-                                await samsungController.connect(ipAddress: samsungController.manualIpInput)
-                            }
-                        } else {
-                            if case .disconnected = lgController.connectionState {
-                                await lgController.connect(ipAddress: lgController.manualIpInput)
-                            }
-                        }
-                    }
+                    syncAndConnect()
+                }
+                .onChange(of: tvProtocol) { oldValue, newValue in
+                    connectActiveDevice()
                 }
             }
         }
         .preferredColorScheme(isDarkMode ? .dark : .light)
+    }
+
+    private func syncAndConnect() {
+        if let active = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
+            tvProtocol = active.protocolType
+        }
+        connectActiveDevice()
+    }
+
+    private func connectActiveDevice() {
+        let active = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first
+        let ip = active?.ipAddress ?? ""
+        guard !ip.isEmpty else { return }
+        print("📺 [AppStartup] Connecting to \(ip) with active protocol: \(tvProtocol)")
+        Task {
+            if tvProtocol == "samsung" {
+                if case .disconnected = samsungController.connectionState {
+                    await samsungController.connect(ipAddress: ip)
+                }
+            } else {
+                if case .disconnected = lgController.connectionState {
+                    await lgController.connect(ipAddress: ip)
+                }
+            }
+        }
     }
 }
 #endif

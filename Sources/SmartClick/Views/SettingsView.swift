@@ -9,19 +9,18 @@ struct AlertItem: Identifiable {
 
 struct SettingsView: View {
     @ObservedObject var localization = LocalizationManager.shared
+    @ObservedObject private var deviceStore = TvDeviceStore.shared
     @AppStorage("isDarkMode") private var isDarkMode: Bool = false
     @AppStorage("isLoggedIn") private var isLoggedIn: Bool = true
-    @AppStorage("isPremium") private var isPremium: Bool = false
+    @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
+    @AppStorage("isHapticEnabled") private var isHapticEnabled: Bool = true
+
     @State private var showPaywall: Bool = false
     @State private var showAddTvSheet: Bool = false
     @State private var newTvName: String = ""
     @State private var newTvIp: String = ""
     @State private var newTvProtocol: String = "samsung"
     @State private var alertMessage: String? = nil
-
-    @State private var savedDevices: [SavedTvDevice] = [
-        SavedTvDevice(name: "Living Room Samsung", ipAddress: "192.168.1.50", protocolType: "samsung", isActive: true)
-    ]
 
     var body: some View {
         NavigationView {
@@ -38,7 +37,7 @@ struct SettingsView: View {
                     Text(localization.localized("saved_tvs"))
                     Spacer()
                     Button(action: {
-                        if !isPremium && savedDevices.count >= 1 {
+                        if !deviceStore.isPremium && deviceStore.devices.count >= 1 {
                             showPaywall = true
                         } else {
                             showAddTvSheet = true
@@ -47,11 +46,11 @@ struct SettingsView: View {
                         Image(systemName: "plus.circle.fill")
                     }
                 }) {
-                    if savedDevices.isEmpty {
+                    if deviceStore.devices.isEmpty {
                         Text("No saved TVs. Tap + to add one.")
                             .foregroundColor(.secondary)
                     } else {
-                        ForEach($savedDevices) { $device in
+                        ForEach(deviceStore.devices) { device in
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text(device.name)
@@ -61,19 +60,9 @@ struct SettingsView: View {
                                         .foregroundColor(.secondary)
                                 }
                                 Spacer()
-                                if !isPremium && device.isActive {
-                                    Text("Connected")
-                                        .font(.caption2.bold())
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.green.opacity(0.2))
-                                        .foregroundColor(.green)
-                                        .cornerRadius(4)
-                                }
                                 Button(action: {
-                                    for i in 0..<savedDevices.count {
-                                        savedDevices[i].isActive = (savedDevices[i].id == device.id)
-                                    }
+                                    deviceStore.activateDevice(id: device.id)
+                                    tvProtocol = device.protocolType
                                 }) {
                                     Image(systemName: device.isActive ? "checkmark.circle.fill" : "circle")
                                         .foregroundColor(device.isActive ? .accentColor : .secondary)
@@ -88,9 +77,9 @@ struct SettingsView: View {
                                         KeychainHelper.shared.delete(key: "lg_client_key")
                                         KeychainHelper.shared.delete(key: "lg_cert_sha256")
                                     }
-                                    savedDevices.removeAll { $0.id == device.id }
-                                    if !savedDevices.isEmpty, savedDevices.allSatisfy({ !$0.isActive }) {
-                                        savedDevices[0].isActive = true
+                                    _ = try? deviceStore.removeDevice(id: device.id)
+                                    if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
+                                        tvProtocol = newActive.protocolType
                                     }
                                 } label: {
                                     Label("Delete", systemImage: "trash")
@@ -106,7 +95,7 @@ struct SettingsView: View {
                     }
                 }
 
-                if !isPremium {
+                if !deviceStore.isPremium {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Upgrade to Premium ⭐")
@@ -150,7 +139,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading) {
                             Text("Guest User")
                                 .fontWeight(.semibold)
-                            Text(isPremium ? "Pro Member" : "Free Member")
+                            Text(deviceStore.isPremium ? "Pro Member" : "Free Member")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -168,17 +157,14 @@ struct SettingsView: View {
                     Toggle(isOn: $isDarkMode) {
                         Label(isDarkMode ? "Galaxy Dark" : "Clean Light", systemImage: isDarkMode ? "moon.fill" : "sun.max.fill")
                     }
-                    HStack {
+                    Toggle(isOn: $isHapticEnabled) {
                         Label("Haptic Feedback", systemImage: "iphone.radiowaves.left.and.right")
-                        Spacer()
-                        Text("SpringField")
-                            .foregroundColor(.secondary)
                     }
                 }
             }
             .navigationTitle(localization.localized("settings"))
             .sheet(isPresented: $showPaywall) {
-                PaywallView(isPremium: $isPremium)
+                PaywallView(isPremium: $deviceStore.isPremium)
             }
             .sheet(isPresented: $showAddTvSheet) {
                 VStack(spacing: 20) {
@@ -200,8 +186,9 @@ struct SettingsView: View {
 
                     Button("Save TV") {
                         if !newTvName.isEmpty && !newTvIp.isEmpty {
-                            let newDev = SavedTvDevice(name: newTvName, ipAddress: newTvIp, protocolType: newTvProtocol, isActive: savedDevices.isEmpty)
-                            savedDevices.append(newDev)
+                            let newDev = SavedTvDevice(name: newTvName, ipAddress: newTvIp, protocolType: newTvProtocol, isActive: true)
+                            try? deviceStore.addDevice(newDev)
+                            tvProtocol = newTvProtocol
                             newTvName = ""
                             newTvIp = ""
                             showAddTvSheet = false

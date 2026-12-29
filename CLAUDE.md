@@ -1,0 +1,24 @@
+# Bối cảnh & Hướng dẫn Phát triển SmartClick iOS
+
+## 1. Bối cảnh
+- **Dự án**: SmartClick iOS (`ios/SmartClick/`, repo `https://github.com/DungDevel/SmartClick-iOS`).
+- **Tech Stack**: SwiftUI, SwiftPM, Swift 6, Clean Architecture / MVVM.
+- **Môi trường**: Windows + WSL Ubuntu (không có Mac / Simulator trực tiếp, build/test chạy qua swift test và xtool).
+
+## 2. Quy tắc Báo cáo & Thực thi
+- Chỉ báo "xong" khi code thật sự làm việc đó, chưa làm thì ghi "chưa làm".
+- Đọc file kỹ trước khi sửa. Không thêm tính năng ngoài 4 mục yêu cầu.
+
+## 3. Lệnh Build & Test trong WSL
+```bash
+wsl -d Ubuntu -- bash -lc "cd /mnt/e/smartclick/ios/SmartClick && swift test && xtool dev build"
+```
+
+## 4. Trạng thái các mục chính & Việc còn dở
+- **Mục 1 (TV đã lưu và IP)**: `TvDeviceStore` là nguồn dữ liệu duy nhất, đồng bộ state/active device, cập nhật IP ở Remote, xóa TV xóa Keychain token. (Đã xong)
+- **Mục 2 (Kết nối và thử lại)**: `RetryManager` và cơ chế thử lại (tối đa 5 lần khi rớt kết nối sau khi đã kết nối thành công, không thử lại khi ngắt thủ công hoặc từ chối ghép nối, bỏ qua sự kiện socket cũ). (Đã xong)
+- **Mục 3 (channels.json)**: Đọc qua `Bundle.module`, test kiểm tra đủ 9 app. (Đã xong)
+- **Mục 4 (Quyết định thiết kế)**: Bỏ chú thích voice commands ở Paywall, bỏ nhãn Connected và placeholder SpringField ở Settings, thêm toggle Haptic Feedback (lưu qua `@AppStorage`, rung thực tế cần thiết bị phần cứng iOS). (Đã xong)
+- **Việc còn dở / Nợ kỹ thuật**:
+  - Voice Search & Cast hiển thị "Sắp hỗ trợ" (giữ nguyên theo yêu cầu).
+  - Nghiệm thu trên phần cứng thiết bị TV thật (Samsung Tizen, LG webOS) cần máy Mac / thiết bị thật trong mạng LAN.

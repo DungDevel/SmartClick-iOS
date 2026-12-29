@@ -13,7 +13,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
     @Published public var isMuted: Bool = false
     @Published public var powerState: Bool = true
     @Published public var feedbackMessage: String? = nil
-    @Published public var manualIpInput: String = "192.168.1.50"
+    @Published public var manualIpInput: String = ""
 
     private var token: String? = nil
     private var expectedCertSha256: String? = nil
@@ -21,6 +21,9 @@ public class SamsungTizenController: ObservableObject, ITvController {
     private var urlSession: URLSession? = nil
     private var currentIp: String = ""
     private var isConnectedOnce: Bool = false
+    private var isRetrying: Bool = false
+    private var connectionSessionId: UUID = UUID()
+    private var retryTask: Task<Void, Never>? = nil
 
     public init() {
         self.token = KeychainHelper.shared.read(key: "samsung_token")
@@ -34,7 +37,13 @@ public class SamsungTizenController: ObservableObject, ITvController {
             Task { @MainActor in
                 guard let self = self else { return }
                 ConnectionLogStore.shared.addLog("SamsungTV: App returned to foreground. Checking connection state...")
-                if case .disconnected = self.connectionState, !self.currentIp.isEmpty {
+                let shouldReconnect: Bool = {
+                    switch self.connectionState {
+                    case .disconnected, .error: return true
+                    default: return false
+                    }
+                }()
+                if shouldReconnect, !self.currentIp.isEmpty, self.isConnectedOnce {
                     ConnectionLogStore.shared.addLog("SamsungTV: Reconnecting to active IP \(self.currentIp)...")
                     await self.connect(ipAddress: self.currentIp)
                 }
@@ -48,6 +57,9 @@ public class SamsungTizenController: ObservableObject, ITvController {
 
     public func connect(ipAddress: String) async {
         self.currentIp = ipAddress
+        self.connectionSessionId = UUID()
+        retryTask?.cancel()
+        retryTask = nil
         connectionState = .connecting
         feedbackMessage = "Connecting to \(ipAddress)..."
         ConnectionLogStore.shared.addLog("SamsungTV: Connecting to IP \(ipAddress)")
@@ -68,11 +80,15 @@ public class SamsungTizenController: ObservableObject, ITvController {
 
     public func disconnect() async {
         ConnectionLogStore.shared.addLog("SamsungTV: Disconnecting user session...")
+        connectionSessionId = UUID()
+        retryTask?.cancel()
+        retryTask = nil
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
         connectionState = .disconnected
         feedbackMessage = "Disconnected"
         isConnectedOnce = false
+        isRetrying = false
     }
 
     public func sendCommand(_ command: RemoteCommand) async {
@@ -117,14 +133,26 @@ public class SamsungTizenController: ObservableObject, ITvController {
     }
 
     private func handleConnectionLoss() {
-        if isConnectedOnce, !currentIp.isEmpty {
-            ConnectionLogStore.shared.addLog("SamsungTV: Connection dropped unexpectedly. Attempting auto-reconnect...")
-            Task {
-                try? await RetryManager.retryOperation(maxAttempts: 5, delay: 2.0) {
-                    let name = try await self.fetchDeviceModelName(ip: self.currentIp)
-                    try await self.establishWebSocket(ip: self.currentIp, deviceName: name)
+        guard isConnectedOnce, !currentIp.isEmpty, !isRetrying else { return }
+        isRetrying = true
+        let ip = currentIp
+        let sessionId = connectionSessionId
+        ConnectionLogStore.shared.addLog("SamsungTV: Connection dropped unexpectedly. Attempting auto-reconnect (max 5 attempts)...")
+        retryTask = Task { @MainActor in
+            do {
+                try await RetryManager.retryOperation(maxAttempts: 5, delay: 2.0) {
+                    try Task.checkCancellation()
+                    let isValid = await MainActor.run {
+                        self.connectionSessionId == sessionId && self.isConnectedOnce
+                    }
+                    guard isValid else { throw URLError(.cancelled) }
+                    let name = try await self.fetchDeviceModelName(ip: ip)
+                    try await self.establishWebSocket(ip: ip, deviceName: name)
                 }
+            } catch {
+                ConnectionLogStore.shared.addLog("SamsungTV: Auto-reconnect failed after 5 attempts: \(error.localizedDescription)")
             }
+            self.isRetrying = false
         }
     }
 
@@ -175,13 +203,13 @@ public class SamsungTizenController: ObservableObject, ITvController {
         self.webSocketTask = task
         task.resume()
 
-        listenForMessages(task: task, deviceName: deviceName)
+        listenForMessages(task: task, deviceName: deviceName, sessionId: connectionSessionId)
     }
 
-    private func listenForMessages(task: URLSessionWebSocketTask, deviceName: String) {
+    private func listenForMessages(task: URLSessionWebSocketTask, deviceName: String, sessionId: UUID) {
         task.receive { [weak self] result in
             Task { @MainActor in
-                guard let self = self else { return }
+                guard let self = self, self.connectionSessionId == sessionId else { return }
                 switch result {
                 case .success(let message):
                     switch message {
@@ -190,7 +218,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
                     default:
                         break
                     }
-                    self.listenForMessages(task: task, deviceName: deviceName)
+                    self.listenForMessages(task: task, deviceName: deviceName, sessionId: sessionId)
                 case .failure(let error):
                     ConnectionLogStore.shared.addLog("SamsungTV: WebSocket error: \(error.localizedDescription)")
                     self.connectionState = .error(message: error.localizedDescription)
@@ -221,6 +249,7 @@ public class SamsungTizenController: ObservableObject, ITvController {
             connectionState = .connected(deviceName: deviceName)
             feedbackMessage = "Connected to \(deviceName)"
             isConnectedOnce = true
+            isRetrying = false
             ConnectionLogStore.shared.addLog("SamsungTV: Connected successfully to \(deviceName)")
         } else if event == "ms.channel.unauthorized" {
             ConnectionLogStore.shared.addLog("SamsungTV: Unauthorized / Rejected on TV")

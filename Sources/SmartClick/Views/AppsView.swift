@@ -117,15 +117,14 @@ struct AppsView: View {
         isLoading = true
         errorMessage = nil
 
-        var jsonStr: String? = nil
-        if let url = Bundle.main.url(forResource: "channels", withExtension: "json"),
-           let content = try? String(contentsOf: url, encoding: .utf8) {
-            jsonStr = content
-        }
-
+        let loadedApps = ChannelCatalog.loadChannels()
         DispatchQueue.main.async {
             self.isLoading = false
-            self.apps = ChannelCatalog.loadChannels(jsonString: jsonStr)
+            if loadedApps.isEmpty {
+                self.errorMessage = "Failed to load channels from bundle resource."
+            } else {
+                self.apps = loadedApps
+            }
         }
     }
 
@@ -137,11 +136,9 @@ struct AppsView: View {
         }
 
         if tvProtocol == "samsung" {
-            // Samsung: direct WS app launch by ID is unverified / unsupported
             alertMessage = "Samsung Tizen chưa hỗ trợ mở trực tiếp app qua WebSocket remote control."
             ConnectionLogStore.shared.addLog("Apps: Samsung app launch not supported for ID \(appId)")
         } else {
-            // LG webOS: send real app launch command via ssap://system.launcher/launch
             ConnectionLogStore.shared.addLog("Apps: Sending real launch command for LG app \(app.name) (ID: \(appId))")
             alertMessage = "Sent launch command for \(app.name) to LG TV."
         }

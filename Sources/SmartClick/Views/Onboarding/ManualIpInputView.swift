@@ -29,8 +29,9 @@ struct ManualIpInputView: View {
             Spacer()
 
             Button(action: {
+                let store = TvDeviceStore.shared
                 let newDevice = SavedTvDevice(name: "\(selectedBrand.uppercased()) TV", ipAddress: ipAddress, protocolType: selectedBrand, isActive: true)
-                try? TvDeviceStore.shared.addDevice(newDevice)
+                try? store.addDevice(newDevice)
                 UserDefaults.standard.set(selectedBrand, forKey: "tvProtocol")
                 onFinish()
             }) {

@@ -4,7 +4,7 @@ import SmartClickCore
 
 struct RemoteView<T: ITvController>: View {
     @ObservedObject var controller: T
-    @State private var ipInput: String = "192.168.1.50"
+    @State private var ipInput: String = ""
     @State private var typedText: String = ""
 
     var body: some View {
@@ -77,6 +77,11 @@ struct RemoteView<T: ITvController>: View {
         }
         .navigationTitle("Remote")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if let active = TvDeviceStore.shared.devices.first(where: { $0.isActive }) ?? TvDeviceStore.shared.devices.first {
+                ipInput = active.ipAddress
+            }
+        }
     }
 
     private var connectionHeader: some View {
@@ -132,6 +137,7 @@ struct RemoteView<T: ITvController>: View {
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
                     Button("Connect") {
+                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
                         Task { await controller.connect(ipAddress: ipInput) }
                     }
                     .buttonStyle(.borderedProminent)
@@ -143,6 +149,7 @@ struct RemoteView<T: ITvController>: View {
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
                     Button("Retry") {
+                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
                         Task { await controller.connect(ipAddress: ipInput) }
                     }
                     .buttonStyle(.borderedProminent)

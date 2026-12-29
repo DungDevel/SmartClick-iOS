@@ -24,7 +24,7 @@ struct PaywallView: View {
                     .foregroundColor(.orange)
                 Text("Upgrade to SmartClick Pro")
                     .font(.title2.bold())
-                Text("Unlock unlimited devices, voice commands, and zero ads.")
+                Text("Unlock unlimited devices and zero ads.")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)

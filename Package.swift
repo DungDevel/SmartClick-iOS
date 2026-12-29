@@ -20,7 +20,10 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "SmartClickCore"
+            name: "SmartClickCore",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "SmartClickCoreTests",
@@ -28,10 +31,7 @@ let package = Package(
         ),
         .target(
             name: "SmartClick",
-            dependencies: ["SmartClickCore"],
-            resources: [
-                .process("Resources")
-            ]
+            dependencies: ["SmartClickCore"]
         ),
     ]
 )
