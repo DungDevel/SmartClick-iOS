@@ -3,6 +3,7 @@ import SwiftUI
 import SmartClickCore
 
 struct LoginView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @Binding var isLoggedIn: Bool
     @State private var email: String = ""
     @State private var showAlert: Bool = false
@@ -14,26 +15,25 @@ struct LoginView: View {
             Image(systemName: "tv.badge.wifi")
                 .font(.system(size: 64))
                 .foregroundColor(.accentColor)
-            Text("SmartClick Login")
+            Text(localization.localized("auth_sign_in_title"))
                 .font(.title.bold())
-            Text("Sign in to sync your TVs and preferences")
+            Text(localization.localized("auth_sign_in_optional_subtitle"))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
 
             VStack(spacing: 16) {
-                // Email login (placeholder)
-                TextField("Email address", text: $email)
+                TextField(localization.localized("email"), text: $email)
                     .textFieldStyle(RoundedBorderTextFieldStyle())
                     .keyboardType(.emailAddress)
                     .autocapitalization(.none)
 
                 Button(action: {
-                    alertMessage = LocalizationManager.shared.localized("not_supported")
+                    alertMessage = localization.localized("not_supported")
                     showAlert = true
                 }) {
-                    Text("Sign in with Email")
+                    Text(localization.localized("log_in"))
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()
@@ -41,14 +41,13 @@ struct LoginView: View {
                         .cornerRadius(12)
                 }
 
-                // Google login
                 Button(action: {
-                    alertMessage = LocalizationManager.shared.localized("not_supported")
+                    alertMessage = localization.localized("not_supported")
                     showAlert = true
                 }) {
                     HStack {
                         Image(systemName: "globe")
-                        Text("Sign in with Google")
+                        Text(localization.localized("continue_with_google"))
                     }
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity)
@@ -57,14 +56,13 @@ struct LoginView: View {
                     .cornerRadius(12)
                 }
 
-                // Apple login
                 Button(action: {
-                    alertMessage = LocalizationManager.shared.localized("not_supported")
+                    alertMessage = localization.localized("not_supported")
                     showAlert = true
                 }) {
                     HStack {
                         Image(systemName: "applelogo")
-                        Text("Sign in with Apple")
+                        Text(localization.localized("sign_in"))
                     }
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity)
@@ -74,11 +72,10 @@ struct LoginView: View {
                     .cornerRadius(12)
                 }
 
-                // Guest login (WORKS!)
                 Button(action: {
                     isLoggedIn = true
                 }) {
-                    Text("Continue as Guest")
+                    Text(localization.localized("auth_use_without_account"))
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()
@@ -92,7 +89,7 @@ struct LoginView: View {
             Spacer()
         }
         .alert(isPresented: $showAlert) {
-            Alert(title: Text("Notice"), message: Text(alertMessage), dismissButton: .default(Text("OK")))
+            Alert(title: Text(localization.localized("notice")), message: Text(alertMessage), dismissButton: .default(Text(localization.localized("ok_btn"))))
         }
     }
 }

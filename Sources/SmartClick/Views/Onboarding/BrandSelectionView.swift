@@ -1,7 +1,9 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
 struct BrandSelectionView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @Binding var selectedBrand: String
     var onNext: () -> Void
 
@@ -15,9 +17,9 @@ struct BrandSelectionView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Text("Select TV Brand")
+            Text(localization.localized("select_tv_brand"))
                 .font(.title.bold())
-            Text("Choose the brand of your Smart TV")
+            Text(localization.localized("what_brand_tv"))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
 
@@ -61,7 +63,7 @@ struct BrandSelectionView: View {
             Spacer()
 
             Button(action: onNext) {
-                Text("Continue")
+                Text(localization.localized("continue_btn"))
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()

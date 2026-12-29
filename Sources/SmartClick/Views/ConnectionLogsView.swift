@@ -3,6 +3,7 @@ import SwiftUI
 import SmartClickCore
 
 struct ConnectionLogsView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @State private var logs: [ConnectionLogEntry] = ConnectionLogStore.shared.getLogs()
 
     var body: some View {
@@ -13,7 +14,7 @@ struct ConnectionLogsView: View {
                         let text = logs.map { "[\(formatDate($0.timestamp))] \($0.message)" }.joined(separator: "\n")
                         UIPasteboard.general.string = text
                     }) {
-                        Label("Copy Logs", systemImage: "doc.on.doc")
+                        Label(localization.localized("copy_logs"), systemImage: "doc.on.doc")
                     }
                     .buttonStyle(.borderedProminent)
 
@@ -21,16 +22,16 @@ struct ConnectionLogsView: View {
                         ConnectionLogStore.shared.clearLogs()
                         logs = ConnectionLogStore.shared.getLogs()
                     }) {
-                        Label("Clear Logs", systemImage: "trash")
+                        Label(localization.localized("clear_logs"), systemImage: "trash")
                     }
                     .buttonStyle(.bordered)
                 }
                 .padding(.vertical, 4)
             }
 
-            Section(header: Text("Activity Logs (No tokens recorded)")) {
+            Section(header: Text(localization.localized("activity_logs"))) {
                 if logs.isEmpty {
-                    Text("No connection logs yet.")
+                    Text(localization.localized("no_connection_logs"))
                         .foregroundColor(.secondary)
                 } else {
                     ForEach(logs.reversed()) { entry in
@@ -46,7 +47,7 @@ struct ConnectionLogsView: View {
                 }
             }
         }
-        .navigationTitle("Connection Logs")
+        .navigationTitle(localization.localized("connection_logs_title"))
         .onAppear {
             logs = ConnectionLogStore.shared.getLogs()
         }

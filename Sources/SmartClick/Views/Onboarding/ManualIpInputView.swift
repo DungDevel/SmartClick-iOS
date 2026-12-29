@@ -3,6 +3,7 @@ import SwiftUI
 import SmartClickCore
 
 struct ManualIpInputView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @Binding var ipAddress: String
     @Binding var selectedBrand: String
     var onFinish: () -> Void
@@ -13,15 +14,15 @@ struct ManualIpInputView: View {
             Image(systemName: "wifi")
                 .font(.system(size: 64))
                 .foregroundColor(.accentColor)
-            Text("Connect Your TV")
+            Text(localization.localized("connect_tv"))
                 .font(.title.bold())
-            Text("Enter your Smart TV's IP address on the local network")
+            Text(localization.localized("manual_ip_title"))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
-            TextField("e.g. 192.168.1.50", text: $ipAddress)
+            TextField(localization.localized("manual_ip_hint"), text: $ipAddress)
                 .textFieldStyle(RoundedBorderTextFieldStyle())
                 .keyboardType(.decimalPad)
                 .padding(.horizontal, 32)
@@ -35,7 +36,7 @@ struct ManualIpInputView: View {
                 UserDefaults.standard.set(selectedBrand, forKey: "tvProtocol")
                 onFinish()
             }) {
-                Text("Start Using SmartClick")
+                Text(localization.localized("get_started"))
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()

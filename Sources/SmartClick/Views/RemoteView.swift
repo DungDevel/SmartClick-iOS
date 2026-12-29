@@ -4,6 +4,7 @@ import SmartClickCore
 
 struct RemoteView<T: ITvController>: View {
     @ObservedObject var controller: T
+    @ObservedObject private var localization = LocalizationManager.shared
     @State private var ipInput: String = ""
     @State private var typedText: String = ""
 
@@ -14,9 +15,9 @@ struct RemoteView<T: ITvController>: View {
 
             // Keyboard Text Input Bar (Part 2)
             HStack(spacing: 8) {
-                TextField("Type text to send to TV...", text: $typedText)
+                TextField(localization.localized("send_text_to_tv"), text: $typedText)
                     .textFieldStyle(RoundedBorderTextFieldStyle())
-                Button("Send") {
+                Button(localization.localized("go")) {
                     if !typedText.isEmpty {
                         send(.text(typedText))
                         typedText = ""
@@ -37,7 +38,7 @@ struct RemoteView<T: ITvController>: View {
             .padding(.horizontal)
 
             // Mode Selector Segmented Control
-            Picker("Input Mode", selection: $controller.inputMode) {
+            Picker(localization.localized("input_mode"), selection: $controller.inputMode) {
                 ForEach(RemoteInputMode.allCases) { mode in
                     Text(mode.rawValue).tag(mode)
                 }
@@ -75,7 +76,7 @@ struct RemoteView<T: ITvController>: View {
                 .padding(.bottom, 20)
             }
         }
-        .navigationTitle("Remote")
+        .navigationTitle(localization.localized("tab_remote"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if let active = TvDeviceStore.shared.devices.first(where: { $0.isActive }) ?? TvDeviceStore.shared.devices.first {
@@ -90,11 +91,11 @@ struct RemoteView<T: ITvController>: View {
                 switch controller.connectionState {
                 case .connected(let name):
                     Circle().fill(Color.green).frame(width: 10, height: 10)
-                    Text("\(name) · Connected")
+                    Text("\(name) · \(localization.localized("connected"))")
                         .font(.subheadline)
                         .fontWeight(.medium)
                     Spacer()
-                    Button("Disconnect") {
+                    Button(localization.localized("disconnect")) {
                         Task { await controller.disconnect() }
                     }
                     .font(.caption)
@@ -102,14 +103,14 @@ struct RemoteView<T: ITvController>: View {
 
                 case .connecting:
                     ProgressView().scaleEffect(0.8)
-                    Text("Connecting...")
+                    Text(localization.localized("connecting"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     Spacer()
 
                 case .waitingForApproval:
                     ProgressView().scaleEffect(0.8)
-                    Text("Approve on TV...")
+                    Text(localization.localized("confirm_on_tv_message"))
                         .font(.subheadline)
                         .foregroundColor(.orange)
                     Spacer()
@@ -123,7 +124,7 @@ struct RemoteView<T: ITvController>: View {
 
                 case .disconnected:
                     Circle().fill(Color.gray).frame(width: 10, height: 10)
-                    Text("Disconnected")
+                    Text(localization.localized("disconnected"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     Spacer()
@@ -133,22 +134,22 @@ struct RemoteView<T: ITvController>: View {
 
             if case .disconnected = controller.connectionState {
                 HStack(spacing: 10) {
-                    TextField("TV IP Address", text: $ipInput)
+                    TextField(localization.localized("ip_address_label"), text: $ipInput)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
-                    Button("Connect") {
-                        connectOrUpdate()
+                    Button(localization.localized("connect_tv")) {
+                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
                     }
                     .buttonStyle(.borderedProminent)
                 }
                 .padding(.horizontal)
             } else if case .error = controller.connectionState {
                 HStack(spacing: 10) {
-                    TextField("TV IP Address", text: $ipInput)
+                    TextField(localization.localized("ip_address_label"), text: $ipInput)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
-                    Button("Retry") {
-                        connectOrUpdate()
+                    Button(localization.localized("try_again")) {
+                        TvDeviceStore.shared.updateActiveDeviceIp(ipInput)
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -194,7 +195,7 @@ struct RemoteView<T: ITvController>: View {
                 .position(x: 185, y: 110)
 
                 Button(action: { send(.ok) }) {
-                    Text("OK")
+                    Text(localization.localized("ok_btn"))
                         .font(.headline.bold())
                         .foregroundColor(.white)
                         .frame(width: 80, height: 80)
@@ -207,25 +208,26 @@ struct RemoteView<T: ITvController>: View {
             .frame(width: 220, height: 220)
 
             HStack(spacing: 30) {
-                remoteButton(icon: "arrow.uturn.backward", title: "Back") { send(.back) }
-                remoteButton(icon: "house.fill", title: "Home") { send(.home) }
-                remoteButton(icon: "gearshape.fill", title: "Menu") { send(.menu) }
+                remoteButton(icon: "arrow.uturn.backward", title: localization.localized("back")) { send(.back) }
+                remoteButton(icon: "house.fill", title: localization.localized("btn_home")) { send(.home) }
+                remoteButton(icon: "gearshape.fill", title: localization.localized("btn_menu")) { send(.menu) }
             }
 
             HStack(spacing: 40) {
                 VStack(spacing: 12) {
-                    remoteButton(icon: "speaker.plus.fill", title: "Vol +") { send(.volumeUp) }
-                    Text("VOL").font(.caption2).foregroundColor(.secondary)
-                    remoteButton(icon: "speaker.minus.fill", title: "Vol -") { send(.volumeDown) }
+                    remoteButton(icon: "speaker.plus.fill", title: "+") { send(.volumeUp) }
+                    Text(localization.localized("vol")).font(.caption2).foregroundColor(.secondary)
+                    remoteButton(icon: "speaker.minus.fill", title: "-") { send(.volumeDown) }
                 }
 
                 VStack(spacing: 12) {
-                    remoteButton(icon: "chevron.up.chevron.down", title: "Ch +") { send(.channelUp) }
-                    Text("CH").font(.caption2).foregroundColor(.secondary)
-                    remoteButton(icon: "chevron.down.chevron.up", title: "Ch -") { send(.channelDown) }
+                    remoteButton(icon: "chevron.up.chevron.down", title: "±") { send(.channelUp) }
+                    Text(localization.localized("ch")).font(.caption2).foregroundColor(.secondary)
+                    remoteButton(icon: "chevron.down.chevron.up", title: "∓") { send(.channelDown) }
                 }
             }
         }
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private var touchpadContent: some View {
@@ -239,7 +241,7 @@ struct RemoteView<T: ITvController>: View {
                     Image(systemName: "hand.draw")
                         .font(.system(size: 40))
                         .foregroundColor(.accentColor)
-                    Text("Swipe to Navigate · Tap to Select")
+                    Text(localization.localized("swipe_to_navigate"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
@@ -259,7 +261,7 @@ struct RemoteView<T: ITvController>: View {
 
             HStack(spacing: 20) {
                 Button(action: { send(.ok) }) {
-                    Text("Tap / Select")
+                    Text(localization.localized("ok_btn"))
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()
@@ -276,7 +278,7 @@ struct RemoteView<T: ITvController>: View {
                 ["1", "2", "3"],
                 ["4", "5", "6"],
                 ["7", "8", "9"],
-                ["Exit", "0", "⌫"]
+                [localization.localized("exit"), "0", "⌫"]
             ]
 
             ForEach(rows, id: \.self) { row in
@@ -307,16 +309,16 @@ struct RemoteView<T: ITvController>: View {
     private var utilityButtonsGrid: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                utilityButton(icon: "trash", title: "Delete") { send(.delete) }
-                utilityButton(icon: "camera", title: "Shot") { send(.screenshot) }
-                utilityButton(icon: "slider.horizontal.3", title: "Config") { send(.config) }
+                utilityButton(icon: "trash", title: localization.localized("delete")) { send(.delete) }
+                utilityButton(icon: "camera", title: localization.localized("shot")) { send(.screenshot) }
+                utilityButton(icon: "slider.horizontal.3", title: localization.localized("config")) { send(.config) }
             }
 
             Button(action: { send(.openSearchUi) }) {
                 HStack {
                     Image(systemName: "mic.fill")
                         .foregroundColor(.red)
-                    Text("Voice Search")
+                    Text(localization.localized("voice_search"))
                         .fontWeight(.semibold)
                 }
                 .frame(maxWidth: .infinity)
@@ -324,16 +326,6 @@ struct RemoteView<T: ITvController>: View {
                 .background(Color.secondary.opacity(0.15))
                 .cornerRadius(14)
             }
-        }
-    }
-
-    private func connectOrUpdate() {
-        let store = TvDeviceStore.shared
-        let active = store.devices.first(where: { $0.isActive }) ?? store.devices.first
-        if active?.ipAddress == ipInput {
-            Task { await controller.connect(ipAddress: ipInput) }
-        } else {
-            store.updateActiveDeviceIp(ipInput)
         }
     }
 

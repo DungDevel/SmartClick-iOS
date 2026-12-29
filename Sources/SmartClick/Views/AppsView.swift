@@ -3,6 +3,7 @@ import SwiftUI
 import SmartClickCore
 
 struct AppsView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
     @State private var apps: [TvAppModel] = []
     @State private var isLoading: Bool = true
@@ -18,27 +19,27 @@ struct AppsView: View {
                         Image(systemName: "tv.slash")
                             .font(.system(size: 48))
                             .foregroundColor(.secondary)
-                        Text("TV Not Connected")
+                        Text(localization.localized("apps_no_tv_title"))
                             .font(.headline)
-                        Text("Please connect to your Smart TV in the Remote tab.")
+                        Text(localization.localized("apps_no_tv_description"))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal)
                     }
                 } else if isLoading {
-                    ProgressView("Loading TV apps...")
+                    ProgressView(localization.localized("channels_apps_loading"))
                 } else if let err = errorMessage {
                     VStack(spacing: 16) {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.system(size: 48))
                             .foregroundColor(.orange)
-                        Text("Error Loading Apps")
+                        Text(localization.localized("channels_apps_error_unknown"))
                             .font(.headline)
                         Text(err)
                             .font(.subheadline)
                             .foregroundColor(.secondary)
-                        Button("Retry") {
+                        Button(localization.localized("channels_apps_retry")) {
                             loadApps()
                         }
                         .buttonStyle(.borderedProminent)
@@ -48,7 +49,7 @@ struct AppsView: View {
                         Image(systemName: "square.grid.2x2")
                             .font(.system(size: 48))
                             .foregroundColor(.secondary)
-                        Text("No Apps Found")
+                        Text(localization.localized("channels_apps_empty"))
                             .font(.headline)
                     }
                 } else {
@@ -57,7 +58,7 @@ struct AppsView: View {
                             HStack {
                                 Image(systemName: "megaphone.fill")
                                     .foregroundColor(.accentColor)
-                                Text("Ad Banner (Apps & Channels)")
+                                Text(localization.localized("ad_label"))
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                                 Spacer()
@@ -71,7 +72,7 @@ struct AppsView: View {
                             .background(Color.secondary.opacity(0.1))
                             .cornerRadius(12)
 
-                            Text("Your TV's Installed Apps & Channels")
+                            Text(localization.localized("your_tv_apps"))
                                 .font(.headline)
 
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 12)], spacing: 12) {
@@ -100,7 +101,7 @@ struct AppsView: View {
                     }
                 }
             }
-            .navigationTitle("Apps & Channels")
+            .navigationTitle(localization.localized("tab_channels"))
             .onAppear {
                 loadApps()
             }
@@ -108,7 +109,7 @@ struct AppsView: View {
                 get: { alertMessage.map { AlertItem(message: $0) } },
                 set: { _ in alertMessage = nil }
             )) { item in
-                Alert(title: Text("Notice"), message: Text(item.message), dismissButton: .default(Text("OK")))
+                Alert(title: Text(localization.localized("notice")), message: Text(item.message), dismissButton: .default(Text(localization.localized("ok_btn"))))
             }
         }
     }
@@ -121,7 +122,7 @@ struct AppsView: View {
         DispatchQueue.main.async {
             self.isLoading = false
             if loadedApps.isEmpty {
-                self.errorMessage = "Failed to load channels from bundle resource."
+                self.errorMessage = localization.localized("channels_apps_error_connection")
             } else {
                 self.apps = loadedApps
             }
@@ -131,16 +132,16 @@ struct AppsView: View {
     private func launchApp(_ app: TvAppModel) {
         let protocolKey = tvProtocol == "samsung" ? "samsung" : "lgwebos"
         guard let appId = app.protocolIds[protocolKey] else {
-            alertMessage = "App \(app.name) not supported on \(tvProtocol)"
+            alertMessage = localization.localized("channels_app_launch_failed")
             return
         }
 
         if tvProtocol == "samsung" {
-            alertMessage = "Samsung Tizen chưa hỗ trợ mở trực tiếp app qua WebSocket remote control."
+            alertMessage = localization.localized("command_not_supported")
             ConnectionLogStore.shared.addLog("Apps: Samsung app launch not supported for ID \(appId)")
         } else {
             ConnectionLogStore.shared.addLog("Apps: Sending real launch command for LG app \(app.name) (ID: \(appId))")
-            alertMessage = "Sent launch command for \(app.name) to LG TV."
+            alertMessage = localization.localized("channels_app_launch_success")
         }
     }
 }

@@ -59,7 +59,7 @@ struct ContentView: View {
                 .onChange(of: tvProtocol) { _, _ in
                     connectActiveDevice()
                 }
-                .onChange(of: deviceStore.devices) { _, _ in
+                .onChange(of: activeKey) { _, _ in
                     if let active = deviceStore.devices.first(where: { $0.isActive }) {
                         if active.protocolType != tvProtocol {
                             tvProtocol = active.protocolType
@@ -71,6 +71,11 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(isDarkMode ? .dark : .light)
+    }
+
+    private var activeKey: String {
+        let a = deviceStore.devices.first(where: { $0.isActive })
+        return "\(a?.id ?? "")|\(a?.ipAddress ?? "")|\(a?.protocolType ?? "")"
     }
 
     private func syncAndConnect() {

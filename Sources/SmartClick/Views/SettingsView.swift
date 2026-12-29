@@ -25,8 +25,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             List {
-                Section(header: Text("Language")) {
-                    Picker("App Language", selection: $localization.currentLanguage) {
+                Section(header: Text(localization.localized("language"))) {
+                    Picker(localization.localized("language"), selection: $localization.currentLanguage) {
                         ForEach(AppLanguage.allCases) { lang in
                             Text(lang.displayName).tag(lang)
                         }
@@ -47,7 +47,7 @@ struct SettingsView: View {
                     }
                 }) {
                     if deviceStore.devices.isEmpty {
-                        Text("No saved TVs. Tap + to add one.")
+                        Text(localization.localized("no_saved_tv"))
                             .foregroundColor(.secondary)
                     } else {
                         ForEach(deviceStore.devices) { device in
@@ -82,29 +82,29 @@ struct SettingsView: View {
                                         tvProtocol = newActive.protocolType
                                     }
                                 } label: {
-                                    Label("Delete", systemImage: "trash")
+                                    Label(localization.localized("remove"), systemImage: "trash")
                                 }
                             }
                         }
                     }
                 }
 
-                Section(header: Text("Diagnostics")) {
+                Section(header: Text(localization.localized("tab_remote"))) {
                     NavigationLink(destination: ConnectionLogsView()) {
-                        Label("Connection Logs", systemImage: "list.bullet.rectangle")
+                        Label(localization.localized("tab_remote"), systemImage: "list.bullet.rectangle")
                     }
                 }
 
                 if !deviceStore.isPremium {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Upgrade to Premium ⭐")
+                            Text(localization.localized("upgrade_to_premium") + " ⭐")
                                 .font(.headline)
                             Text(localization.localized("premium_required"))
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                             Button(action: { showPaywall = true }) {
-                                Text("Upgrade Now")
+                                Text(localization.localized("update_now"))
                                     .font(.subheadline.bold())
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
@@ -117,74 +117,74 @@ struct SettingsView: View {
                     }
                 }
 
-                Section(header: Text("Help & Support")) {
+                Section(header: Text(localization.localized("help"))) {
                     NavigationLink(destination: HowToConnectView()) {
-                        Label("How to Connect", systemImage: "questionmark.circle")
+                        Label(localization.localized("instruction"), systemImage: "questionmark.circle")
                     }
                     NavigationLink(destination: FeedbackView()) {
-                        Label("Feedback", systemImage: "bubble.left.and.bubble.right")
+                        Label(localization.localized("feedback"), systemImage: "bubble.left.and.bubble.right")
                     }
                     NavigationLink(destination: PrivacyPolicyView()) {
-                        Label("Privacy Policy", systemImage: "lock.shield")
+                        Label(localization.localized("privacy_policy"), systemImage: "lock.shield")
                     }
                     NavigationLink(destination: TermsView()) {
-                        Label("Terms & Conditions", systemImage: "doc.text")
+                        Label(localization.localized("terms_and_conditions"), systemImage: "doc.text")
                     }
                 }
 
-                Section(header: Text("Account")) {
+                Section(header: Text(localization.localized("account"))) {
                     HStack {
                         Image(systemName: "person.circle.fill")
                             .font(.title2)
                         VStack(alignment: .leading) {
-                            Text("Guest User")
+                            Text(localization.localized("guest"))
                                 .fontWeight(.semibold)
-                            Text(deviceStore.isPremium ? "Pro Member" : "Free Member")
+                            Text(deviceStore.isPremium ? localization.localized("premium_member") : localization.localized("free"))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
                         Spacer()
                     }
-                    Button("Sign in with Apple", action: {
+                    Button(localization.localized("sign_in"), action: {
                         alertMessage = localization.localized("not_supported")
                     })
-                    Button("Delete Account", role: .destructive, action: {
+                    Button(localization.localized("auth_delete_account"), role: .destructive, action: {
                         isLoggedIn = false
                     })
                 }
 
-                Section(header: Text("Appearance & Preferences")) {
+                Section(header: Text(localization.localized("appearance"))) {
                     Toggle(isOn: $isDarkMode) {
-                        Label(isDarkMode ? "Galaxy Dark" : "Clean Light", systemImage: isDarkMode ? "moon.fill" : "sun.max.fill")
+                        Label(isDarkMode ? localization.localized("theme_dark") : localization.localized("theme_light"), systemImage: isDarkMode ? "moon.fill" : "sun.max.fill")
                     }
                     Toggle(isOn: $isHapticEnabled) {
-                        Label("Haptic Feedback", systemImage: "iphone.radiowaves.left.and.right")
+                        Label(localization.localized("haptic_feedback"), systemImage: "iphone.radiowaves.left.and.right")
                     }
                 }
             }
-            .navigationTitle(localization.localized("settings"))
+            .navigationTitle(localization.localized("tab_settings"))
             .sheet(isPresented: $showPaywall) {
                 PaywallView(isPremium: $deviceStore.isPremium)
             }
             .sheet(isPresented: $showAddTvSheet) {
                 VStack(spacing: 20) {
-                    Text("Add Smart TV")
+                    Text(localization.localized("add_tv"))
                         .font(.title3.bold())
-                    TextField("TV Name (e.g. Living Room TV)", text: $newTvName)
+                    TextField(localization.localized("connect_tv"), text: $newTvName)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .padding(.horizontal)
-                    TextField("IP Address (e.g. 192.168.1.50)", text: $newTvIp)
+                    TextField(localization.localized("manual_ip_hint"), text: $newTvIp)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .keyboardType(.decimalPad)
                         .padding(.horizontal)
-                    Picker("Protocol", selection: $newTvProtocol) {
+                    Picker(localization.localized("choose_language"), selection: $newTvProtocol) {
                         Text("Samsung Tizen").tag("samsung")
                         Text("LG webOS").tag("lg")
                     }
                     .pickerStyle(SegmentedPickerStyle())
                     .padding(.horizontal)
 
-                    Button("Save TV") {
+                    Button(localization.localized("ok_btn")) {
                         if !newTvName.isEmpty && !newTvIp.isEmpty {
                             let newDev = SavedTvDevice(name: newTvName, ipAddress: newTvIp, protocolType: newTvProtocol, isActive: true)
                             try? deviceStore.addDevice(newDev)
@@ -197,7 +197,7 @@ struct SettingsView: View {
                     .buttonStyle(.borderedProminent)
                     .padding()
 
-                    Button("Cancel") {
+                    Button(localization.localized("cancel")) {
                         showAddTvSheet = false
                     }
                     .foregroundColor(.secondary)
@@ -208,7 +208,7 @@ struct SettingsView: View {
                 get: { alertMessage.map { AlertItem(message: $0) } },
                 set: { _ in alertMessage = nil }
             )) { item in
-                Alert(title: Text("Notice"), message: Text(item.message), dismissButton: .default(Text("OK")))
+                Alert(title: Text(localization.localized("notice")), message: Text(item.message), dismissButton: .default(Text(localization.localized("ok_btn"))))
             }
         }
     }

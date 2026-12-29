@@ -1,7 +1,10 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
 struct CastView: View {
+    @ObservedObject var localization = LocalizationManager.shared
+
     var body: some View {
         NavigationView {
             VStack(spacing: 24) {
@@ -11,10 +14,10 @@ struct CastView: View {
                     .font(.system(size: 64))
                     .foregroundColor(.orange)
 
-                Text("Cast Media")
+                Text(localization.localized("cast_title"))
                     .font(.title2.bold())
 
-                Text("Sắp hỗ trợ")
+                Text(localization.localized("feature_coming_soon_no_args"))
                     .font(.headline)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
@@ -22,7 +25,7 @@ struct CastView: View {
                     .foregroundColor(.orange)
                     .cornerRadius(8)
 
-                Text("Casting photos and videos to your Smart TV will be available in an upcoming update.")
+                Text(localization.localized("cast_desc"))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -30,7 +33,7 @@ struct CastView: View {
 
                 Spacer()
             }
-            .navigationTitle("Cast")
+            .navigationTitle(localization.localized("tab_cast"))
         }
     }
 }

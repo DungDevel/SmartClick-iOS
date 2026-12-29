@@ -1,11 +1,13 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
 struct HowToConnectView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("How to Connect Your TV")
+                Text(localization.localized("instruction"))
                     .font(.title2.bold())
                 Text("1. Make sure your iPhone and Smart TV are connected to the same Wi-Fi network.")
                 Text("2. Enter your TV's local IP address (found in your TV's Network Settings) in SmartClick.")
@@ -13,64 +15,66 @@ struct HowToConnectView: View {
             }
             .padding()
         }
-        .navigationTitle("How to Connect")
+        .navigationTitle(localization.localized("instruction"))
     }
 }
 
 struct PrivacyPolicyView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Privacy Policy")
+                Text(localization.localized("privacy_policy"))
                     .font(.title2.bold())
                 Text("SmartClick respects your privacy. We do not collect or store personal data, browsing history, or television viewing habits on external servers.")
                 Text("All TV connection tokens and certificate fingerprints are securely stored locally in your device's Keychain.")
             }
             .padding()
         }
-        .navigationTitle("Privacy Policy")
+        .navigationTitle(localization.localized("privacy_policy"))
     }
 }
 
 struct TermsView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Terms & Conditions")
+                Text(localization.localized("terms_and_conditions"))
                     .font(.title2.bold())
                 Text("By using SmartClick, you agree to use the application responsibly for controlling compatible Smart TVs on your private local area network.")
             }
             .padding()
         }
-        .navigationTitle("Terms & Conditions")
+        .navigationTitle(localization.localized("terms_and_conditions"))
     }
 }
 
 struct FeedbackView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @State private var feedbackText: String = ""
     @State private var showAlert: Bool = false
     @State private var alertMessage: String = ""
 
     var body: some View {
         Form {
-            Section(header: Text("Send us your feedback")) {
+            Section(header: Text(localization.localized("feedback"))) {
                 TextEditor(text: $feedbackText)
                     .frame(height: 120)
-                Button("Submit Feedback") {
+                Button(localization.localized("submit")) {
                     if feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        alertMessage = "Please enter some feedback before submitting."
+                        alertMessage = localization.localized("cannot_find_tvs_network")
                     } else {
-                        // No server configured yet -> do NOT report success ("Đã gửi")
-                        alertMessage = "Feedback submission requires a server connection. Currently offline, feedback cannot be sent."
+                        alertMessage = localization.localized("support_channel_unavailable")
                     }
                     showAlert = true
                 }
                 .buttonStyle(.borderedProminent)
             }
         }
-        .navigationTitle("Feedback")
+        .navigationTitle(localization.localized("feedback"))
         .alert(isPresented: $showAlert) {
-            Alert(title: Text("Notice"), message: Text(alertMessage), dismissButton: .default(Text("OK")))
+            Alert(title: Text(localization.localized("notice")), message: Text(alertMessage), dismissButton: .default(Text(localization.localized("ok_btn"))))
         }
     }
 }

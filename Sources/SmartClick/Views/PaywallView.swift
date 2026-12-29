@@ -3,6 +3,7 @@ import SwiftUI
 import SmartClickCore
 
 struct PaywallView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @Binding var isPremium: Bool
     @Environment(\.presentationMode) var presentationMode
 
@@ -22,9 +23,9 @@ struct PaywallView: View {
                 Image(systemName: "star.circle.fill")
                     .font(.system(size: 60))
                     .foregroundColor(.orange)
-                Text("Upgrade to SmartClick Pro")
+                Text(localization.localized("upgrade_to_premium"))
                     .font(.title2.bold())
-                Text("Unlock unlimited devices and zero ads.")
+                Text(localization.localized("unlimited_devices"))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -32,9 +33,9 @@ struct PaywallView: View {
             }
 
             VStack(spacing: 16) {
-                planCard(title: "Weekly Pass", price: "$1.99 / week", productID: "com.example.smartclick.weekly", description: "Billed weekly. Cancel anytime.")
-                planCard(title: "Annual Pass", price: "$19.99 / year", productID: "com.example.smartclick.annual", description: "Save 60% with annual billing.")
-                planCard(title: "Lifetime Access", price: "$49.99 once", productID: "com.example.smartclick.lifetime", description: "One-time purchase for permanent Pro access.")
+                planCard(title: localization.localized("weekly_pass"), price: "$1.99 / week", productID: "com.example.smartclick.weekly", description: localization.localized("billing_error_canceled"))
+                planCard(title: localization.localized("annual_pass"), price: "$19.99 / year", productID: "com.example.smartclick.annual", description: localization.localized("best_value"))
+                planCard(title: localization.localized("lifetime_access"), price: "$49.99 once", productID: "com.example.smartclick.lifetime", description: localization.localized("unlock_all_features"))
             }
             .padding(.horizontal)
 
@@ -44,7 +45,7 @@ struct PaywallView: View {
                 isPremium = true
                 presentationMode.wrappedValue.dismiss()
             }) {
-                Text("Subscribe Now (Fake StoreKit 2)")
+                Text(localization.localized("start_free_trial"))
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()

@@ -1,7 +1,9 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
 struct WelcomeView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     var onNext: () -> Void
 
     var body: some View {
@@ -10,17 +12,17 @@ struct WelcomeView: View {
             Image(systemName: "tv.fill")
                 .font(.system(size: 80))
                 .foregroundColor(.accentColor)
-            Text("Control Your TV Effortlessly")
+            Text(localization.localized("universal_remote_subtitle"))
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
-            Text("SmartClick turns your phone into a powerful universal remote for your Smart TV.")
+            Text(localization.localized("control_tv_desc"))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             Spacer()
             Button(action: onNext) {
-                Text("Get Started")
+                Text(localization.localized("get_started"))
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
