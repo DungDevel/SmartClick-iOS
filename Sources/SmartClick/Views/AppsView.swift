@@ -5,11 +5,26 @@ import SmartClickCore
 struct AppsView: View {
     @ObservedObject var localization = LocalizationManager.shared
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
+
+    @ObservedObject var samsungController: SamsungTizenController
+    @ObservedObject var lgController: LgWebOsController
+    @ObservedObject var rokuController: RokuController
+
     @State private var apps: [TvAppModel] = []
     @State private var isLoading: Bool = true
     @State private var errorMessage: String? = nil
-    @State private var isConnected: Bool = true
     @State private var alertMessage: String? = nil
+
+    var isConnected: Bool {
+        if tvProtocol == "samsung" {
+            if case .connected = samsungController.connectionState { return true }
+        } else if tvProtocol == "lg" {
+            if case .connected = lgController.connectionState { return true }
+        } else {
+            if case .connected = rokuController.connectionState { return true }
+        }
+        return false
+    }
 
     var body: some View {
         NavigationView {
@@ -78,7 +93,7 @@ struct AppsView: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 12)], spacing: 12) {
                                 ForEach(apps) { app in
                                     Button(action: {
-                                        launchApp(app)
+                                        Task { await launchApp(app) }
                                     }) {
                                         VStack(spacing: 8) {
                                             ZStack {
@@ -105,6 +120,16 @@ struct AppsView: View {
             .onAppear {
                 loadApps()
             }
+            .onChange(of: lgController.installedApps) { _, _ in
+                if tvProtocol == "lg" {
+                    filterInstalledApps()
+                }
+            }
+            .onChange(of: rokuController.installedApps) { _, _ in
+                if tvProtocol == "roku" {
+                    filterRokuApps()
+                }
+            }
             .alert(item: Binding<AlertItem?>(
                 get: { alertMessage.map { AlertItem(message: $0) } },
                 set: { _ in alertMessage = nil }
@@ -118,19 +143,47 @@ struct AppsView: View {
         isLoading = true
         errorMessage = nil
 
-        let loadedApps = ChannelCatalog.loadChannels()
+        let allApps = ChannelCatalog.loadChannels()
         DispatchQueue.main.async {
             self.isLoading = false
-            if loadedApps.isEmpty {
-                self.errorMessage = localization.localized("channels_apps_error_connection")
+            if tvProtocol == "lg" {
+                self.filterInstalledApps()
+            } else if tvProtocol == "roku" {
+                self.filterRokuApps()
             } else {
-                self.apps = loadedApps
+                self.apps = allApps
             }
         }
     }
 
-    private func launchApp(_ app: TvAppModel) {
-        let protocolKey = tvProtocol == "samsung" ? "samsung" : "lgwebos"
+    private func filterInstalledApps() {
+        let allApps = ChannelCatalog.loadChannels()
+        if lgController.installedApps.isEmpty {
+            self.apps = allApps
+        } else {
+            let installedIds = Set(lgController.installedApps.map { $0.appId })
+            self.apps = allApps.filter { app in
+                guard let lgId = app.protocolIds["lgwebos"] else { return false }
+                return installedIds.contains(lgId)
+            }
+        }
+    }
+
+    private func filterRokuApps() {
+        let allApps = ChannelCatalog.loadChannels()
+        if rokuController.installedApps.isEmpty {
+            self.apps = allApps
+        } else {
+            let installedIds = Set(rokuController.installedApps.map { $0.appId })
+            self.apps = allApps.filter { app in
+                guard let rokuId = app.protocolIds["roku"] else { return false }
+                return installedIds.contains(rokuId)
+            }
+        }
+    }
+
+    private func launchApp(_ app: TvAppModel) async {
+        let protocolKey = tvProtocol == "samsung" ? "samsung" : (tvProtocol == "lg" ? "lgwebos" : "roku")
         guard let appId = app.protocolIds[protocolKey] else {
             alertMessage = localization.localized("channels_app_launch_failed")
             return
@@ -139,9 +192,24 @@ struct AppsView: View {
         if tvProtocol == "samsung" {
             alertMessage = localization.localized("command_not_supported")
             ConnectionLogStore.shared.addLog("Apps: Samsung app launch not supported for ID \(appId)")
+        } else if tvProtocol == "lg" {
+            let success = await lgController.launchApp(appId: appId)
+            if success {
+                alertMessage = localization.localized("channels_app_launch_success")
+                ConnectionLogStore.shared.addLog("Apps: Successfully sent launch command for LG app \(app.name) (ID: \(appId))")
+            } else {
+                alertMessage = localization.localized("channels_app_launch_failed")
+                ConnectionLogStore.shared.addLog("Apps: Failed to launch LG app \(app.name) (ID: \(appId))")
+            }
         } else {
-            ConnectionLogStore.shared.addLog("Apps: Sending real launch command for LG app \(app.name) (ID: \(appId))")
-            alertMessage = localization.localized("channels_app_launch_success")
+            let success = await rokuController.launchApp(appId: appId)
+            if success {
+                alertMessage = localization.localized("channels_app_launch_success")
+                ConnectionLogStore.shared.addLog("Apps: Successfully sent launch command for Roku app \(app.name) (ID: \(appId))")
+            } else {
+                alertMessage = localization.localized("channels_app_launch_failed")
+                ConnectionLogStore.shared.addLog("Apps: Failed to launch Roku app \(app.name) (ID: \(appId))")
+            }
         }
     }
 }

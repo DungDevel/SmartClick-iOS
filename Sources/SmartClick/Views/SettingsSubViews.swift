@@ -9,9 +9,31 @@ struct HowToConnectView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(localization.localized("instruction"))
                     .font(.title2.bold())
-                Text("1. Make sure your iPhone and Smart TV are connected to the same Wi-Fi network.")
-                Text("2. Enter your TV's local IP address (found in your TV's Network Settings) in SmartClick.")
-                Text("3. Tap Connect and press 'Allow' on your TV screen when prompted.")
+
+                Text(localization.localized("step_same_wifi"))
+                Text(localization.localized("step_local_network"))
+                Text(localization.localized("step_discover_or_ip"))
+
+                Divider()
+
+                Text("Samsung")
+                    .font(.headline)
+                Text(localization.localized("samsung_instructions"))
+
+                Text("LG")
+                    .font(.headline)
+                Text(localization.localized("lg_instructions"))
+
+                Text("Roku")
+                    .font(.headline)
+                Text(localization.localized("roku_instructions"))
+
+                Divider()
+
+                Text(localization.localized("troubleshooting_title"))
+                    .font(.headline)
+                Text(localization.localized("troubleshooting_items"))
+                    .foregroundColor(.secondary)
             }
             .padding()
         }
@@ -63,7 +85,7 @@ struct FeedbackView: View {
                     .frame(height: 120)
                 Button(localization.localized("submit")) {
                     if feedbackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        alertMessage = localization.localized("cannot_find_tvs_network")
+                        alertMessage = localization.localized("feedback_empty_error")
                     } else {
                         alertMessage = localization.localized("support_channel_unavailable")
                     }

@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import UIKit
 import SmartClickCore
 
 struct RemoteView<T: ITvController>: View {
@@ -7,6 +8,8 @@ struct RemoteView<T: ITvController>: View {
     @ObservedObject private var localization = LocalizationManager.shared
     @State private var ipInput: String = ""
     @State private var typedText: String = ""
+    @State private var showVoiceSearch: Bool = false
+    @AppStorage("isHapticEnabled") private var isHapticEnabled: Bool = true
 
     var body: some View {
         VStack(spacing: 16) {
@@ -146,7 +149,7 @@ struct RemoteView<T: ITvController>: View {
                 HStack(spacing: 10) {
                     TextField(localization.localized("ip_address_label"), text: $ipInput)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.decimalPad)
+                        .keyboardType(.numbersAndPunctuation)
                     Button(localization.localized("connect_tv")) {
                         connectOrUpdate()
                     }
@@ -157,7 +160,7 @@ struct RemoteView<T: ITvController>: View {
                 HStack(spacing: 10) {
                     TextField(localization.localized("ip_address_label"), text: $ipInput)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.decimalPad)
+                        .keyboardType(.numbersAndPunctuation)
                     Button(localization.localized("try_again")) {
                         connectOrUpdate()
                     }
@@ -324,7 +327,7 @@ struct RemoteView<T: ITvController>: View {
                 utilityButton(icon: "slider.horizontal.3", title: localization.localized("config")) { send(.config) }
             }
 
-            Button(action: { send(.openSearchUi) }) {
+            Button(action: { showVoiceSearch = true }) {
                 HStack {
                     Image(systemName: "mic.fill")
                         .foregroundColor(.red)
@@ -336,10 +339,16 @@ struct RemoteView<T: ITvController>: View {
                 .background(Color.secondary.opacity(0.15))
                 .cornerRadius(14)
             }
+            .sheet(isPresented: $showVoiceSearch) {
+                VoiceSearchView(controller: controller)
+            }
         }
     }
 
     private func send(_ command: RemoteCommand) {
+        if isHapticEnabled {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
         Task { await controller.sendCommand(command) }
     }
 

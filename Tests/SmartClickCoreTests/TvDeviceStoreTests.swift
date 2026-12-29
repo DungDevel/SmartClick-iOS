@@ -49,4 +49,16 @@ final class TvDeviceStoreTests: XCTestCase {
         XCTAssertNoThrow(try store.removeDevice(id: dev1.id))
         XCTAssertTrue(store.devices.isEmpty)
     }
+
+    func testRenameDeviceDurability() {
+        let store = TvDeviceStore(isPremium: true)
+        let dev1 = SavedTvDevice(name: "Old Name", ipAddress: "192.168.1.20", protocolType: "samsung")
+        try? store.addDevice(dev1)
+
+        try? store.renameDevice(id: dev1.id, newName: "New Durable Name")
+
+        // Create new store instance to verify persistence in UserDefaults
+        let storeReloaded = TvDeviceStore(isPremium: true)
+        XCTAssertEqual(storeReloaded.devices.first(where: { $0.id == dev1.id })?.name, "New Durable Name")
+    }
 }

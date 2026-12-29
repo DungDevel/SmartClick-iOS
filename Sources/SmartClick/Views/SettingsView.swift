@@ -22,6 +22,11 @@ struct SettingsView: View {
     @State private var newTvProtocol: String = "samsung"
     @State private var alertMessage: String? = nil
 
+    @State private var renamingDevice: SavedTvDevice? = nil
+    @State private var renameText: String = ""
+    @State private var showRenameAlert: Bool = false
+    @State private var showDiscovery: Bool = false
+
     var body: some View {
         NavigationView {
             List {
@@ -68,12 +73,22 @@ struct SettingsView: View {
                                         .foregroundColor(device.isActive ? .accentColor : .secondary)
                                 }
                             }
+                            .swipeActions(edge: .leading) {
+                                Button {
+                                    renamingDevice = device
+                                    renameText = device.name
+                                    showRenameAlert = true
+                                } label: {
+                                    Label(localization.localized("config"), systemImage: "pencil")
+                                }
+                                .tint(.blue)
+                            }
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) {
                                     if device.protocolType == "samsung" {
                                         KeychainHelper.shared.delete(key: "samsung_token")
                                         KeychainHelper.shared.delete(key: "samsung_cert_sha256")
-                                    } else {
+                                    } else if device.protocolType == "lg" {
                                         KeychainHelper.shared.delete(key: "lg_client_key")
                                         KeychainHelper.shared.delete(key: "lg_cert_sha256")
                                     }
@@ -89,9 +104,9 @@ struct SettingsView: View {
                     }
                 }
 
-                Section(header: Text(localization.localized("tab_remote"))) {
+                Section(header: Text(localization.localized("connection_logs"))) {
                     NavigationLink(destination: ConnectionLogsView()) {
-                        Label(localization.localized("tab_remote"), systemImage: "list.bullet.rectangle")
+                        Label(localization.localized("connection_logs"), systemImage: "list.bullet.rectangle")
                     }
                 }
 
@@ -148,9 +163,6 @@ struct SettingsView: View {
                     Button(localization.localized("sign_in"), action: {
                         alertMessage = localization.localized("not_supported")
                     })
-                    Button(localization.localized("auth_delete_account"), role: .destructive, action: {
-                        isLoggedIn = false
-                    })
                 }
 
                 Section(header: Text(localization.localized("appearance"))) {
@@ -175,14 +187,30 @@ struct SettingsView: View {
                         .padding(.horizontal)
                     TextField(localization.localized("manual_ip_hint"), text: $newTvIp)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.decimalPad)
+                        .keyboardType(.numbersAndPunctuation)
                         .padding(.horizontal)
-                    Picker(localization.localized("choose_language"), selection: $newTvProtocol) {
+                    Picker(localization.localized("select_tv_brand"), selection: $newTvProtocol) {
                         Text("Samsung Tizen").tag("samsung")
                         Text("LG webOS").tag("lg")
+                        Text("Roku").tag("roku")
                     }
                     .pickerStyle(SegmentedPickerStyle())
                     .padding(.horizontal)
+
+                    Button(action: { showDiscovery = true }) {
+                        HStack {
+                            Image(systemName: "magnifyingglass")
+                            Text(localization.localized("scanning_network"))
+                        }
+                        .font(.subheadline.bold())
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color.secondary.opacity(0.15))
+                        .cornerRadius(10)
+                    }
+                    .sheet(isPresented: $showDiscovery) {
+                        TvDiscoveryView(selectedIp: $newTvIp, selectedProtocol: $newTvProtocol)
+                    }
 
                     Button(localization.localized("ok_btn")) {
                         if !newTvName.isEmpty && !newTvIp.isEmpty {
@@ -203,6 +231,21 @@ struct SettingsView: View {
                     .foregroundColor(.secondary)
                 }
                 .padding()
+            }
+            .alert(localization.localized("device_management"), isPresented: $showRenameAlert) {
+                TextField("TV Name", text: $renameText)
+                Button(localization.localized("cancel"), role: .cancel) {
+                    renamingDevice = nil
+                }
+                Button(localization.localized("ok_btn")) {
+                    if let dev = renamingDevice {
+                        let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty {
+                            try? deviceStore.renameDevice(id: dev.id, newName: trimmed)
+                        }
+                    }
+                    renamingDevice = nil
+                }
             }
             .alert(item: Binding<AlertItem?>(
                 get: { alertMessage.map { AlertItem(message: $0) } },

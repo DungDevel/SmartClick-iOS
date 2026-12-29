@@ -15,5 +15,10 @@
     <string>SmartClick uses the microphone for voice search control of your Smart TV.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>SmartClick uses speech recognition to parse voice commands and control your Smart TV.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
 </dict>
 </plist>
