@@ -1,5 +1,15 @@
 import Foundation
 
+public struct TextNormalizer {
+    public static func normalize(_ text: String) -> String {
+        let lowercase = text.lowercased()
+        let folded = lowercase.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        let cleaned = folded.components(separatedBy: CharacterSet.punctuationCharacters).joined(separator: "")
+        let components = cleaned.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
+        return components.joined(separator: " ")
+    }
+}
+
 public enum VoiceIntent: Equatable, Sendable {
     case volumeUp
     case volumeDown
@@ -13,58 +23,67 @@ public enum VoiceIntent: Equatable, Sendable {
 
 public struct IntentParser {
     public static func parse(_ text: String, language: String = "en") -> VoiceIntent {
-        let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = TextNormalizer.normalize(text)
+        let words = normalized.components(separatedBy: " ")
 
-        // 1. Check Apps from ChannelCatalog (all 9 apps + keywords)
+        // Check negation
+        let negationWords = ["khong", "chang", "dung", "cho", "not", "dont", "no", "never"]
+        let hasNegation = words.contains { negationWords.contains($0) }
+        if hasNegation {
+            return .unknown(text)
+        }
+
+        // 1. Check Apps first
         let apps = ChannelCatalog.loadChannels()
         for app in apps {
-            if lower.contains(app.name.lowercased()) {
+            if normalized.contains(app.name.lowercased().folding(options: [.diacriticInsensitive], locale: .current)) {
                 return .openApp(app.appId.replacingOccurrences(of: "app:", with: ""))
             }
             for keyword in app.keywords {
-                if lower.contains(keyword.lowercased()) {
+                let normKeyword = TextNormalizer.normalize(keyword)
+                if words.contains(where: { $0 == normKeyword }) || normalized.contains(normKeyword) {
                     return .openApp(app.appId.replacingOccurrences(of: "app:", with: ""))
                 }
             }
         }
 
-        // 2. Check System Intents
+        // 2. System Intents in specific evaluation order
         if language == "vi" {
-            if lower.contains("tăng âm lượng") || lower.contains("to lên") || lower.contains("lớn lên") || lower.contains("vặn to") {
+            if (normalized.contains("tang") && normalized.contains("am luong")) || normalized.contains("to len") || normalized.contains("lon len") || normalized.contains("van to") {
                 return .volumeUp
             }
-            if lower.contains("giảm âm lượng") || lower.contains("nhỏ xuống") || lower.contains("vặn nhỏ") {
+            if (normalized.contains("giam") && normalized.contains("am luong")) || normalized.contains("nho xuong") || normalized.contains("van nho") {
                 return .volumeDown
             }
-            if lower.contains("tắt tiếng") || lower.contains("mute") || lower.contains("im lặng") || lower.contains("không tiếng") {
+            if normalized.contains("tat tieng") || normalized.contains("mute") || normalized.contains("im lang") || normalized.contains("khong tieng") {
                 return .mute
             }
-            if lower.contains("về trang chủ") || lower.contains("màn hình chính") || lower.contains("trang chủ") || lower.contains("home") {
+            if normalized.contains("trang chu") || normalized.contains("man hinh chinh") || normalized.contains("home") {
                 return .home
             }
-            if lower.contains("kênh lên") || lower.contains("tăng kênh") || lower.contains("chuyển kênh lên") {
+            if normalized.contains("kenh len") || normalized.contains("tang kenh") {
                 return .channelUp
             }
-            if lower.contains("kênh xuống") || lower.contains("giảm kênh") || lower.contains("chuyển kênh xuống") {
+            if normalized.contains("kenh xuong") || normalized.contains("giam kenh") {
                 return .channelDown
             }
         } else {
-            if lower.contains("volume up") || lower.contains("louder") || lower.contains("turn up") {
+            if normalized.contains("volume up") || normalized.contains("louder") || normalized.contains("turn up") {
                 return .volumeUp
             }
-            if lower.contains("volume down") || lower.contains("quieter") || lower.contains("turn down") {
+            if normalized.contains("volume down") || normalized.contains("quieter") || normalized.contains("turn down") {
                 return .volumeDown
             }
-            if lower.contains("mute") || lower.contains("silence") {
+            if normalized.contains("mute") || normalized.contains("silence") {
                 return .mute
             }
-            if lower.contains("home") || lower.contains("main menu") {
+            if normalized.contains("home") || normalized.contains("main menu") {
                 return .home
             }
-            if lower.contains("channel up") || lower.contains("next channel") {
+            if normalized.contains("channel up") || normalized.contains("next channel") {
                 return .channelUp
             }
-            if lower.contains("channel down") || lower.contains("previous channel") {
+            if normalized.contains("channel down") || normalized.contains("previous channel") {
                 return .channelDown
             }
         }

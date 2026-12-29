@@ -8,6 +8,7 @@ public class VoiceCommandSession: @unchecked Sendable {
         case error(String)
     }
 
+    private let language: String
     private var hasSentCommand: Bool = false
     private var lastPartialText: String = ""
     private var isClosed: Bool = false
@@ -22,7 +23,8 @@ public class VoiceCommandSession: @unchecked Sendable {
 
     private let queue: DispatchQueue
 
-    public init(queue: DispatchQueue = .main) {
+    public init(language: String = "vi", queue: DispatchQueue = .main) {
+        self.language = language
         self.queue = queue
     }
 
@@ -123,7 +125,7 @@ public class VoiceCommandSession: @unchecked Sendable {
         hasSentCommand = true
         cancelTimers()
 
-        let intent = IntentParser.parse(text, language: "vi")
+        let intent = IntentParser.parse(text, language: language)
         onStateChanged?(.result(text, intent))
         onSendCommand?(intent)
     }

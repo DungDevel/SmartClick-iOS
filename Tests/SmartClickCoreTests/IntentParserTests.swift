@@ -11,6 +11,7 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(IntentParser.parse("channel down", language: "en"), .channelDown)
         XCTAssertEqual(IntentParser.parse("open youtube", language: "en"), .openApp("youtube"))
         XCTAssertEqual(IntentParser.parse("open netflix", language: "en"), .openApp("netflix"))
+        XCTAssertEqual(IntentParser.parse("open spotify", language: "en"), .openApp("spotify"))
         XCTAssertEqual(IntentParser.parse("unknown command here", language: "en"), .unknown("unknown command here"))
     }
 
@@ -26,6 +27,20 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(IntentParser.parse("kênh xuống", language: "vi"), .channelDown)
         XCTAssertEqual(IntentParser.parse("mở youtube xem phim", language: "vi"), .openApp("youtube"))
         XCTAssertEqual(IntentParser.parse("mở netflix", language: "vi"), .openApp("netflix"))
+        XCTAssertEqual(IntentParser.parse("mở spotify", language: "vi"), .openApp("spotify"))
         XCTAssertEqual(IntentParser.parse("xin chào bạn", language: "vi"), .unknown("xin chào bạn"))
     }
+
+    func testNegationHandling() {
+        // Negated commands should return .unknown instead of executing the command
+        XCTAssertEqual(IntentParser.parse("không tăng âm lượng", language: "vi"), .unknown("không tăng âm lượng"))
+        XCTAssertEqual(IntentParser.parse("do not turn up volume", language: "en"), .unknown("do not turn up volume"))
+    }
+
+    func testUnsupportedCommandsReturnUnknown() {
+        // Power off, input change etc. not supported by iOS VoiceIntent -> return .unknown
+        XCTAssertEqual(IntentParser.parse("tắt tivi", language: "vi"), .unknown("tắt tivi"))
+        XCTAssertEqual(IntentParser.parse("switch input source", language: "en"), .unknown("switch input source"))
+    }
 }
+// Note on omitted Android test cases: Power off, input switching, and device settings are omitted because iOS VoiceIntent enum does not currently support power/input control commands; they correctly return .unknown without guessing.

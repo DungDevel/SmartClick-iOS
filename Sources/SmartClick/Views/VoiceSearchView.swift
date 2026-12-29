@@ -19,7 +19,7 @@ public struct VoiceSearchView<T: ITvController>: View {
     @State private var speechRecognizer: SFSpeechRecognizer?
     @State private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     @State private var recognitionTask: SFSpeechRecognitionTask?
-    @State private var session = VoiceCommandSession()
+    @State private var session = VoiceCommandSession(language: LocalizationManager.shared.currentLanguage.rawValue)
 
     public init(controller: T) {
         self.controller = controller
@@ -149,6 +149,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         }
         .navigationTitle(localization.localized("voice_search"))
         .onAppear {
+            session = VoiceCommandSession(language: localization.currentLanguage.rawValue)
             setupSessionCallbacks()
             setupAndStart()
         }
