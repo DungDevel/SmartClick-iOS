@@ -39,7 +39,7 @@ struct BrandSelectionView: View {
                                 .foregroundColor(brand.3 ? .primary : .gray)
                             Spacer()
                             if !brand.3 {
-                                Text("Sắp hỗ trợ")
+                                Text(localization.localized("feature_coming_soon_no_args"))
                                     .font(.caption2.bold())
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)

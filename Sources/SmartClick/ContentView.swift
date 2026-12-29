@@ -11,6 +11,7 @@ struct ContentView: View {
     @StateObject private var samsungController = SamsungTizenController()
     @StateObject private var lgController = LgWebOsController()
     @ObservedObject private var deviceStore = TvDeviceStore.shared
+    @ObservedObject private var localization = LocalizationManager.shared
 
     var body: some View {
         Group {
@@ -35,22 +36,22 @@ struct ContentView: View {
                         }
                     }
                     .tabItem {
-                        Label("Remote", systemImage: "tv.fill")
+                        Label(localization.localized("tab_remote"), systemImage: "tv.fill")
                     }
 
                     AppsView()
                         .tabItem {
-                            Label("Apps", systemImage: "square.grid.2x2.fill")
+                            Label(localization.localized("tab_apps"), systemImage: "square.grid.2x2.fill")
                         }
 
                     CastView()
                         .tabItem {
-                            Label("Cast", systemImage: "tv.badge.wifi")
+                            Label(localization.localized("tab_cast"), systemImage: "tv.badge.wifi")
                         }
 
                     SettingsView()
                         .tabItem {
-                            Label("Settings", systemImage: "gearshape.fill")
+                            Label(localization.localized("tab_settings"), systemImage: "gearshape.fill")
                         }
                 }
                 .onAppear {

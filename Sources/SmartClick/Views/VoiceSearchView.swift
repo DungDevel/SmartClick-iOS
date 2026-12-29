@@ -1,7 +1,9 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
 struct VoiceSearchView: View {
+    @ObservedObject var localization = LocalizationManager.shared
     @Environment(\.presentationMode) var presentationMode
 
     var body: some View {
@@ -22,10 +24,10 @@ struct VoiceSearchView: View {
                 .font(.system(size: 64))
                 .foregroundColor(.orange)
 
-            Text("Voice Search")
+            Text(localization.localized("voice_search"))
                 .font(.title2.bold())
 
-            Text("Sắp hỗ trợ")
+            Text(localization.localized("feature_coming_soon_no_args"))
                 .font(.headline)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -33,7 +35,7 @@ struct VoiceSearchView: View {
                 .foregroundColor(.orange)
                 .cornerRadius(8)
 
-            Text("Voice control and intent parsing will be available in an upcoming update.")
+            Text(localization.localized("voice_not_supported"))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -41,7 +43,7 @@ struct VoiceSearchView: View {
 
             Spacer()
         }
-        .navigationTitle("Voice Search")
+        .navigationTitle(localization.localized("voice_search"))
     }
 }
 #endif
