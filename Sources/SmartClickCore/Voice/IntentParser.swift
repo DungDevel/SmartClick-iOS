@@ -27,24 +27,10 @@ public struct IntentParser {
         let words = normalized.components(separatedBy: " ")
 
         // Check negation
-        let negationWords = ["khong", "chang", "dung", "cho", "not", "dont", "no", "never"]
+        let negationWords = ["khong", "chang", "đung", "chua", "not", "dont", "never"]
         let hasNegation = words.contains { negationWords.contains($0) }
         if hasNegation {
             return .unknown(text)
-        }
-
-        // 1. Check Apps first
-        let apps = ChannelCatalog.loadChannels()
-        for app in apps {
-            if normalized.contains(app.name.lowercased().folding(options: [.diacriticInsensitive], locale: .current)) {
-                return .openApp(app.appId.replacingOccurrences(of: "app:", with: ""))
-            }
-            for keyword in app.keywords {
-                let normKeyword = TextNormalizer.normalize(keyword)
-                if words.contains(where: { $0 == normKeyword }) || normalized.contains(normKeyword) {
-                    return .openApp(app.appId.replacingOccurrences(of: "app:", with: ""))
-                }
-            }
         }
 
         // 2. System Intents in specific evaluation order
@@ -85,6 +71,20 @@ public struct IntentParser {
             }
             if normalized.contains("channel down") || normalized.contains("previous channel") {
                 return .channelDown
+            }
+        }
+
+        // 1. Check Apps first
+        let apps = ChannelCatalog.loadChannels()
+        for app in apps {
+            if normalized.contains(app.name.lowercased().folding(options: [.diacriticInsensitive], locale: .current)) {
+                return .openApp(app.appId.replacingOccurrences(of: "app:", with: ""))
+            }
+            for keyword in app.keywords {
+                let normKeyword = TextNormalizer.normalize(keyword)
+                if words.contains(where: { $0 == normKeyword }) || normalized.contains(normKeyword) {
+                    return .openApp(app.appId.replacingOccurrences(of: "app:", with: ""))
+                }
             }
         }
 

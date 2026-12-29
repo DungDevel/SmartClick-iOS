@@ -29,6 +29,9 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(IntentParser.parse("mở netflix", language: "vi"), .openApp("netflix"))
         XCTAssertEqual(IntentParser.parse("mở spotify", language: "vi"), .openApp("spotify"))
         XCTAssertEqual(IntentParser.parse("xin chào bạn", language: "vi"), .unknown("xin chào bạn"))
+        XCTAssertEqual(IntentParser.parse("tăng âm lượng cho tôi", language: "vi"), .volumeUp)
+        XCTAssertEqual(IntentParser.parse("tăng âm lượng nhạc", language: "vi"), .volumeUp)
+        XCTAssertEqual(IntentParser.parse("đừng tắt tiếng", language: "vi"), .unknown("đừng tắt tiếng"))
     }
 
     func testNegationHandling() {
