@@ -76,7 +76,8 @@ public class RokuController: ObservableObject, ITvController {
         switch command {
         case .text(let str):
             for char in str {
-                let encoded = String(char).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? String(char)
+                let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+                let encoded = String(char).addingPercentEncoding(withAllowedCharacters: safe) ?? ""
                 await sendKey("Lit_\(encoded)")
             }
             return
@@ -102,6 +103,8 @@ public class RokuController: ObservableObject, ITvController {
             let (_, response) = try await URLSession.shared.data(for: request)
             if let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) {
                 feedbackMessage = "Sent: \(key)"
+            } else if (response as? HTTPURLResponse)?.statusCode == 403 {
+                feedbackMessage = "Settings > System > Advanced system settings > Control by mobile apps > Enabled"
             } else {
                 feedbackMessage = "Failed to send command"
             }

@@ -35,10 +35,6 @@ public struct RokuKeyMapper {
             return "Lit_\(digit)"
         case .backspace, .delete:
             return "Backspace"
-        case .favorites:
-            return "Favourites"
-        case .config:
-            return "Settings"
         default:
             return nil
         }
