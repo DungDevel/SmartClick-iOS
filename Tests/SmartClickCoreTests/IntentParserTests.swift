@@ -45,6 +45,36 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(IntentParser.parse("search for The Lego Movie", language: "en"), .search("The Lego Movie"))
     }
 
+    func testParseAllMultiCommands() {
+        let r1 = IntentParser.parseAll("Mở kênh VTV2 và tăng âm lượng lên 7 lần", language: "vi")
+        XCTAssertEqual(r1, [
+            ParsedIntent(intent: .unknown("Mở kênh VTV2"), count: 1),
+            ParsedIntent(intent: .volumeUp, count: 7)
+        ])
+
+        let r2 = IntentParser.parseAll("giảm âm lượng ba lần rồi tắt tiếng", language: "vi")
+        XCTAssertEqual(r2, [
+            ParsedIntent(intent: .volumeDown, count: 3),
+            ParsedIntent(intent: .mute, count: 1)
+        ])
+
+        let r3 = IntentParser.parseAll("tìm phim Tom và Jerry", language: "vi")
+        XCTAssertEqual(r3, [
+            ParsedIntent(intent: .search("Tom và Jerry"), count: 1)
+        ])
+
+        let r4 = IntentParser.parseAll("đừng tăng âm lượng", language: "vi")
+        XCTAssertEqual(r4, [
+            ParsedIntent(intent: .unknown("đừng tăng âm lượng"), count: 1)
+        ])
+
+        let r5 = IntentParser.parseAll("volume up 5 times and go home", language: "en")
+        XCTAssertEqual(r5, [
+            ParsedIntent(intent: .volumeUp, count: 5),
+            ParsedIntent(intent: .home, count: 1)
+        ])
+    }
+
     func testNegationHandling() {
         // Negated commands should return .unknown instead of executing the command
         XCTAssertEqual(IntentParser.parse("không tăng âm lượng", language: "vi"), .unknown("không tăng âm lượng"))

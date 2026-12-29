@@ -449,5 +449,8 @@
   "feedback_empty_error": "Vui lòng nhập nội dung.",
   "type_query_button": "Gõ '%@'",
   "select_search_box_prompt": "Vui lòng chọn ô tìm kiếm trên TV trước.",
-  "search_unsupported_samsung": "TV Samsung chưa hỗ trợ mở app và tìm kiếm qua giọng nói. Đã nghe: '%@'"
+  "search_unsupported_samsung": "TV Samsung chưa hỗ trợ mở app và tìm kiếm qua giọng nói. Đã nghe: '%@'",
+  "cmd_status_sent": "Đã gửi",
+  "cmd_status_unsupported": "Chưa hỗ trợ",
+  "cmd_status_failed": "Không gửi được"
 }

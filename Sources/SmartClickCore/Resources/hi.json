@@ -452,5 +452,8 @@
   "feedback_empty_error": "Please enter your feedback message.",
   "type_query_button": "Type '%@'",
   "select_search_box_prompt": "Please select the search box on your TV first.",
-  "search_unsupported_samsung": "Samsung TV does not support app launch and search via voice yet. Heard: '%@'"
+  "search_unsupported_samsung": "Samsung TV does not support app launch and search via voice yet. Heard: '%@'",
+  "cmd_status_sent": "Sent",
+  "cmd_status_unsupported": "Not supported",
+  "cmd_status_failed": "Failed"
 }
