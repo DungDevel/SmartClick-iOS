@@ -1,16 +1,43 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import Speech
+import AVFoundation
 import SmartClickCore
 
-struct VoiceSearchView: View {
+public struct VoiceSearchView<T: ITvController>: View {
+    @ObservedObject var controller: T
     @ObservedObject var localization = LocalizationManager.shared
     @Environment(\.presentationMode) var presentationMode
 
-    var body: some View {
+    public enum VoiceState {
+        case listening
+        case processing
+        case result
+    }
+
+    @State private var state: VoiceState = .listening
+    @State private var recognizedText: String = ""
+    @State private var feedbackMessage: String = ""
+    @State private var permissionDenied: Bool = false
+    @State private var serviceUnavailable: Bool = false
+
+    @State private var audioEngine = AVAudioEngine()
+    @State private var speechRecognizer: SFSpeechRecognizer?
+    @State private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+    @State private var recognitionTask: SFSpeechRecognitionTask?
+
+    public init(controller: T) {
+        self.controller = controller
+    }
+
+    public var body: some View {
         VStack(spacing: 30) {
             HStack {
                 Spacer()
-                Button(action: { presentationMode.wrappedValue.dismiss() }) {
+                Button(action: {
+                    stopRecording()
+                    presentationMode.wrappedValue.dismiss()
+                }) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.title2)
                         .foregroundColor(.secondary)
@@ -20,30 +47,294 @@ struct VoiceSearchView: View {
 
             Spacer()
 
-            Image(systemName: "mic.slash.fill")
-                .font(.system(size: 64))
-                .foregroundColor(.orange)
+            if permissionDenied {
+                Image(systemName: "mic.slash.fill")
+                    .font(.system(size: 64))
+                    .foregroundColor(.orange)
 
-            Text(localization.localized("voice_search"))
-                .font(.title2.bold())
+                Text(localization.localized("voice_permission_dialog_title"))
+                    .font(.title2.bold())
+                    .multilineTextAlignment(.center)
 
-            Text(localization.localized("feature_coming_soon_no_args"))
-                .font(.headline)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.orange.opacity(0.2))
-                .foregroundColor(.orange)
-                .cornerRadius(8)
+                Text(localization.localized("voice_permission_dialog_message"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
 
-            Text(localization.localized("voice_not_supported"))
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
+                Button(localization.localized("open_settings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 10)
+
+            } else if serviceUnavailable {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 64))
+                    .foregroundColor(.orange)
+
+                Text(localization.localized("voice_search"))
+                    .font(.title2.bold())
+
+                Text(localization.localized("voice_error_service_unavailable"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+
+            } else {
+                ZStack {
+                    Circle()
+                        .fill(state == .listening ? Color.red.opacity(0.2) : Color.blue.opacity(0.2))
+                        .frame(width: 100, height: 100)
+                        .scaleEffect(state == .listening ? 1.2 : 1.0)
+                        .animation(state == .listening ? Animation.easeInOut(duration: 1.0).repeatForever(autoreverses: true) : .default, value: state)
+
+                    Image(systemName: state == .listening ? "mic.fill" : (state == .processing ? "waveform.and.mic" : "checkmark.circle.fill"))
+                        .font(.system(size: 48))
+                        .foregroundColor(state == .listening ? .red : .accentColor)
+                }
+
+                Text(localization.localized("voice_search"))
+                    .font(.title2.bold())
+
+                Text(statusTitle)
+                    .font(.headline)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.secondary.opacity(0.2))
+                    .foregroundColor(.primary)
+                    .cornerRadius(8)
+
+                if !recognizedText.isEmpty {
+                    VStack(spacing: 8) {
+                        Text(localization.localized("voice_sheet_quote", recognizedText))
+                            .font(.body.italic())
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+
+                        if !feedbackMessage.isEmpty {
+                            Text(feedbackMessage)
+                                .font(.subheadline.bold())
+                                .foregroundColor(.accentColor)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 32)
+                        }
+                    }
+                }
+
+                if state == .result {
+                    Button(localization.localized("try_again")) {
+                        startListening()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.top, 10)
+                }
+            }
 
             Spacer()
         }
         .navigationTitle(localization.localized("voice_search"))
+        .onAppear {
+            setupAndStart()
+        }
+        .onDisappear {
+            stopRecording()
+        }
+    }
+
+    private var statusTitle: String {
+        switch state {
+        case .listening:
+            return localization.localized("voice_listening")
+        case .processing:
+            return localization.localized("voice_sheet_processing")
+        case .result:
+            return localization.localized("voice_sheet_done")
+        }
+    }
+
+    private func setupAndStart() {
+        let langCode = localization.currentLanguage.rawValue
+        let locale: Locale
+        switch langCode {
+        case "vi": locale = Locale(identifier: "vi_VN")
+        case "zh-CN": locale = Locale(identifier: "zh_CN")
+        case "pt-BR": locale = Locale(identifier: "pt_BR")
+        default: locale = Locale(identifier: langCode)
+        }
+
+        speechRecognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en_US"))
+
+        guard let recognizer = speechRecognizer, recognizer.isAvailable else {
+            serviceUnavailable = true
+            return
+        }
+
+        SFSpeechRecognizer.requestAuthorization { authStatus in
+            Task { @MainActor in
+                guard authStatus == .authorized else {
+                    permissionDenied = true
+                    return
+                }
+
+                let requestPermission: (@escaping (Bool) -> Void) -> Void = { completion in
+                    if #available(iOS 17.0, *) {
+                        AVAudioApplication.requestRecordPermission(completionHandler: completion)
+                    } else {
+                        AVAudioSession.sharedInstance().requestRecordPermission(completion)
+                    }
+                }
+
+                requestPermission { granted in
+                    Task { @MainActor in
+                        guard granted else {
+                            permissionDenied = true
+                            return
+                        }
+                        startListening()
+                    }
+                }
+            }
+        }
+    }
+
+    private func startListening() {
+        stopRecording()
+        state = .listening
+        recognizedText = ""
+        feedbackMessage = ""
+
+        let audioSession = AVAudioSession.sharedInstance()
+        do {
+            try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+        } catch {
+            print("Audio session setup error: \(error)")
+        }
+
+        recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
+        guard let recognitionRequest = recognitionRequest else { return }
+        recognitionRequest.shouldReportPartialResults = true
+
+        let inputNode = audioEngine.inputNode
+
+        recognitionTask = speechRecognizer?.recognitionTask(with: recognitionRequest) { result, error in
+            var isFinal = false
+            if let result = result {
+                let transcribed = result.bestTranscription.formattedString
+                Task { @MainActor in
+                    self.recognizedText = transcribed
+                    isFinal = result.isFinal
+                    if isFinal {
+                        handleFinalResult(transcribed)
+                    }
+                }
+            }
+
+            if error != nil || isFinal {
+                stopRecording()
+            }
+        }
+
+        let recordingFormat = inputNode.outputFormat(forBus: 0)
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { buffer, _ in
+            recognitionRequest.append(buffer)
+        }
+
+        audioEngine.prepare()
+        do {
+            try audioEngine.start()
+        } catch {
+            print("Audio engine start error: \(error)")
+        }
+    }
+
+    private func stopRecording() {
+        if audioEngine.isRunning {
+            audioEngine.stop()
+            audioEngine.inputNode.removeTap(onBus: 0)
+        }
+        recognitionRequest?.endAudio()
+        recognitionTask?.cancel()
+        recognitionRequest = nil
+        recognitionTask = nil
+
+        let audioSession = AVAudioSession.sharedInstance()
+        try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func handleFinalResult(_ text: String) {
+        state = .processing
+        recognizedText = text
+
+        guard case .connected = controller.connectionState else {
+            state = .result
+            feedbackMessage = localization.localized("command_not_connected")
+            return
+        }
+
+        let langCode = localization.currentLanguage.rawValue
+        let intent = IntentParser.parse(text, language: langCode)
+
+        Task {
+            await executeIntent(intent)
+        }
+    }
+
+    private func executeIntent(_ intent: VoiceIntent) async {
+        switch intent {
+        case .volumeUp:
+            await controller.sendCommand(.volumeUp)
+            state = .result
+            feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
+        case .volumeDown:
+            await controller.sendCommand(.volumeDown)
+            state = .result
+            feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
+        case .mute:
+            await controller.sendCommand(.mute)
+            state = .result
+            feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
+        case .home:
+            await controller.sendCommand(.home)
+            state = .result
+            feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
+        case .channelUp:
+            await controller.sendCommand(.channelUp)
+            state = .result
+            feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
+        case .channelDown:
+            await controller.sendCommand(.channelDown)
+            state = .result
+            feedbackMessage = controller.feedbackMessage ?? localization.localized("voice_sheet_done")
+        case .openApp(let appName):
+            if controller is SamsungTizenController {
+                state = .result
+                feedbackMessage = localization.localized("command_not_supported")
+            } else if let lgCtrl = controller as? LgWebOsController {
+                let apps = ChannelCatalog.loadChannels()
+                let matched = apps.first { app in
+                    app.name.lowercased().contains(appName.lowercased()) || app.appId.lowercased() == appName.lowercased()
+                }
+                if let app = matched, let lgId = app.protocolIds["lgwebos"] {
+                    let success = await lgCtrl.launchApp(appId: lgId)
+                    state = .result
+                    feedbackMessage = success ? localization.localized("channels_app_launch_success") : localization.localized("channels_app_launch_failed")
+                } else {
+                    state = .result
+                    feedbackMessage = localization.localized("channels_app_launch_failed")
+                }
+            } else {
+                state = .result
+                feedbackMessage = localization.localized("command_not_supported")
+            }
+        case .unknown:
+            state = .result
+            feedbackMessage = localization.localized("voice_unrecognized")
+        }
     }
 }
 #endif

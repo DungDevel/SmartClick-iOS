@@ -7,6 +7,7 @@ struct RemoteView<T: ITvController>: View {
     @ObservedObject private var localization = LocalizationManager.shared
     @State private var ipInput: String = ""
     @State private var typedText: String = ""
+    @State private var showVoiceSearch: Bool = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -324,7 +325,7 @@ struct RemoteView<T: ITvController>: View {
                 utilityButton(icon: "slider.horizontal.3", title: localization.localized("config")) { send(.config) }
             }
 
-            Button(action: { send(.openSearchUi) }) {
+            Button(action: { showVoiceSearch = true }) {
                 HStack {
                     Image(systemName: "mic.fill")
                         .foregroundColor(.red)
@@ -335,6 +336,9 @@ struct RemoteView<T: ITvController>: View {
                 .padding()
                 .background(Color.secondary.opacity(0.15))
                 .cornerRadius(14)
+            }
+            .sheet(isPresented: $showVoiceSearch) {
+                VoiceSearchView(controller: controller)
             }
         }
     }
