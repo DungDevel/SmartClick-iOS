@@ -1,3 +1,4 @@
 version: 1
 bundleID: com.example.SmartClick
 product: SmartClick
+infoPath: Sources/SmartClick/Info.plist

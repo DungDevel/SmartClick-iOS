@@ -23,7 +23,7 @@ struct OnboardingContainerView: View {
                         .tag(1)
                     BrandSelectionView(selectedBrand: $selectedBrand, onNext: { step = 3 })
                         .tag(2)
-                    ManualIpInputView(ipAddress: $ipAddress, onFinish: {
+                    ManualIpInputView(ipAddress: $ipAddress, selectedBrand: $selectedBrand, onFinish: {
                         isOnboardingCompleted = true
                     })
                     .tag(3)

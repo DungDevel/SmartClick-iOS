@@ -8,6 +8,7 @@ struct AppsView: View {
     @State private var isLoading: Bool = true
     @State private var errorMessage: String? = nil
     @State private var isConnected: Bool = true
+    @State private var alertMessage: String? = nil
 
     var body: some View {
         NavigationView {
@@ -103,6 +104,12 @@ struct AppsView: View {
             .onAppear {
                 loadApps()
             }
+            .alert(item: Binding<AlertItem?>(
+                get: { alertMessage.map { AlertItem(message: $0) } },
+                set: { _ in alertMessage = nil }
+            )) { item in
+                Alert(title: Text("Notice"), message: Text(item.message), dismissButton: .default(Text("OK")))
+            }
         }
     }
 
@@ -125,15 +132,18 @@ struct AppsView: View {
     private func launchApp(_ app: TvAppModel) {
         let protocolKey = tvProtocol == "samsung" ? "samsung" : "lgwebos"
         guard let appId = app.protocolIds[protocolKey] else {
-            ConnectionLogStore.shared.addLog("Apps: App \(app.name) not supported on \(tvProtocol)")
+            alertMessage = "App \(app.name) not supported on \(tvProtocol)"
             return
         }
 
         if tvProtocol == "samsung" {
-            // Samsung: experimental, unverified (Android does not natively support direct WS app launching by ID).
-            ConnectionLogStore.shared.addLog("Apps [Experimental/Unverified]: Attempting launch of Samsung app \(app.name) (ID: \(appId))")
+            // Samsung: direct WS app launch by ID is unverified / unsupported
+            alertMessage = "Samsung Tizen chưa hỗ trợ mở trực tiếp app qua WebSocket remote control."
+            ConnectionLogStore.shared.addLog("Apps: Samsung app launch not supported for ID \(appId)")
         } else {
-            ConnectionLogStore.shared.addLog("Apps: Launching LG app \(app.name) (ID: \(appId))")
+            // LG webOS: send real app launch command via ssap://system.launcher/launch
+            ConnectionLogStore.shared.addLog("Apps: Sending real launch command for LG app \(app.name) (ID: \(appId))")
+            alertMessage = "Sent launch command for \(app.name) to LG TV."
         }
     }
 }

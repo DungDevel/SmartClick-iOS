@@ -1,8 +1,10 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import SmartClickCore
 
 struct ManualIpInputView: View {
     @Binding var ipAddress: String
+    @Binding var selectedBrand: String
     var onFinish: () -> Void
 
     var body: some View {
@@ -26,7 +28,12 @@ struct ManualIpInputView: View {
 
             Spacer()
 
-            Button(action: onFinish) {
+            Button(action: {
+                let newDevice = SavedTvDevice(name: "\(selectedBrand.uppercased()) TV", ipAddress: ipAddress, protocolType: selectedBrand, isActive: true)
+                try? TvDeviceStore.shared.addDevice(newDevice)
+                UserDefaults.standard.set(selectedBrand, forKey: "tvProtocol")
+                onFinish()
+            }) {
                 Text("Start Using SmartClick")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
