@@ -552,6 +552,8 @@ public struct VoiceSearchView<T: ITvController>: View {
                     status = localization.localized("channel_not_configured")
                     ConnectionLogStore.shared.addLog("Voice: Channel '\(channelQuery)' not configured")
                 }
+            case .back:
+                await controller.sendCommand(.back)
             case .unknown:
                 status = localization.localized("cmd_status_unsupported")
             }
@@ -608,6 +610,8 @@ public struct VoiceSearchView<T: ITvController>: View {
             return localization.localized("cmd_desc_search", q)
         case .openChannel(let q):
             return localization.localized("cmd_desc_open_channel", q)
+        case .back:
+            return localization.localized("cmd_desc_back")
         case .unknown(let t):
             return localization.localized("cmd_desc_command", t)
         }

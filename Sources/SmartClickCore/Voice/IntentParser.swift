@@ -22,6 +22,7 @@ public enum VoiceIntent: Equatable, Sendable {
     case openAppAndSearch(app: String, query: String)
     case search(String)
     case openChannel(String)
+    case back
     case unknown(String)
 }
 
@@ -117,6 +118,9 @@ public struct IntentParser {
 
         // 3. System Intents
         if language == "vi" {
+            if normalized == "quay lại" || trimmedText.lowercased() == "quay lại" {
+                return .back
+            }
             if (normalized.contains("tang") && normalized.contains("am luong")) || normalized.contains("to len") || normalized.contains("lon len") || normalized.contains("van to") {
                 return .volumeUp
             }
@@ -136,6 +140,9 @@ public struct IntentParser {
                 return .channelDown
             }
         } else {
+            if normalized == "go back" || trimmedText.lowercased() == "go back" {
+                return .back
+            }
             if normalized.contains("volume up") || normalized.contains("louder") || normalized.contains("turn up") {
                 return .volumeUp
             }

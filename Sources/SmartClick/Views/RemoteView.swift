@@ -94,8 +94,15 @@ struct RemoteView<T: ITvController>: View {
     }
 
     private func connectOrUpdate() {
+        guard TvIpValidator.isValidLocalIp(ipInput) else { return }
         let store = TvDeviceStore.shared
         let active = store.devices.first(where: { $0.isActive }) ?? store.devices.first
+        if active?.protocolType == "sony", let oldIp = active?.ipAddress, oldIp != ipInput {
+            if let psk = KeychainHelper.shared.read(key: "sony_psk_\(oldIp)") {
+                KeychainHelper.shared.save(key: "sony_psk_\(ipInput)", value: psk)
+                KeychainHelper.shared.delete(key: "sony_psk_\(oldIp)")
+            }
+        }
         if active?.ipAddress == ipInput {
             Task { await controller.connect(ipAddress: ipInput) }
         } else {

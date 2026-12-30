@@ -110,5 +110,15 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(IntentParser.parse("kênh tiếp theo", language: "vi"), .channelUp)
         XCTAssertEqual(IntentParser.parse("open channel VTV2", language: "en"), .openChannel("VTV2"))
     }
+
+    func testBackIntents() {
+        XCTAssertEqual(IntentParser.parse("quay lại", language: "vi"), .back)
+        XCTAssertEqual(IntentParser.parse("go back", language: "en"), .back)
+        XCTAssertEqual(IntentParser.parse("đừng quay lại", language: "vi"), .unknown("đừng quay lại"))
+        XCTAssertEqual(IntentParser.parseAll("quay lại rồi tăng âm lượng", language: "vi"), [
+            ParsedIntent(intent: .back),
+            ParsedIntent(intent: .volumeUp)
+        ])
+    }
 }
 // Note on omitted Android test cases: Power off, input switching, and device settings are omitted because iOS VoiceIntent enum does not currently support power/input control commands; they correctly return .unknown without guessing.

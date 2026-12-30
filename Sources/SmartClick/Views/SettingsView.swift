@@ -229,20 +229,23 @@ struct SettingsView: View {
                     }
 
                     Button(localization.localized("ok_btn")) {
-                        if !newTvName.isEmpty && !newTvIp.isEmpty {
-                            let newDev = SavedTvDevice(name: newTvName, ipAddress: newTvIp, protocolType: newTvProtocol, isActive: true)
-                            try? deviceStore.addDevice(newDev)
-                            if newTvProtocol == "sony" && !newTvPsk.isEmpty {
-                                KeychainHelper.shared.save(key: "sony_psk_\(newTvIp)", value: newTvPsk)
-                            }
-                            tvProtocol = newTvProtocol
-                            newTvName = ""
-                            newTvIp = ""
-                            newTvPsk = ""
-                            showAddTvSheet = false
+                        let trimmedIp = newTvIp.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard TvIpValidator.isValidLocalIp(trimmedIp) else { return }
+                        let trimmedName = newTvName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let finalName = trimmedName.isEmpty ? "\(newTvProtocol.uppercased()) TV" : trimmedName
+                        let newDev = SavedTvDevice(name: finalName, ipAddress: trimmedIp, protocolType: newTvProtocol, isActive: true)
+                        try? deviceStore.addDevice(newDev)
+                        if newTvProtocol == "sony" && !newTvPsk.isEmpty {
+                            KeychainHelper.shared.save(key: "sony_psk_\(trimmedIp)", value: newTvPsk)
                         }
+                        tvProtocol = newTvProtocol
+                        newTvName = ""
+                        newTvIp = ""
+                        newTvPsk = ""
+                        showAddTvSheet = false
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(!TvIpValidator.isValidLocalIp(newTvIp) || (newTvProtocol == "sony" && newTvPsk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                     .padding()
 
                     Button(localization.localized("cancel")) {

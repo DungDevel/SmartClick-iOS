@@ -4,7 +4,7 @@ public struct TvCapabilityChecker {
     public static func supports(protocolType: String, intent: VoiceIntent) -> Bool {
         let proto = protocolType.lowercased()
         switch intent {
-        case .volumeUp, .volumeDown, .mute, .home, .channelUp, .channelDown:
+        case .volumeUp, .volumeDown, .mute, .home, .channelUp, .channelDown, .back:
             return true
         case .openApp, .openAppAndSearch, .search:
             return proto == "lg" || proto == "roku"

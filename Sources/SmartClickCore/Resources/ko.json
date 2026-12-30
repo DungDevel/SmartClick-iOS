@@ -484,5 +484,6 @@
   "channel_not_configured": "Channel not configured",
   "cmd_desc_open_channel": "Open Channel: %@",
   "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
-  "psk_hint": "Pre-Shared Key (PSK)"
+  "psk_hint": "Pre-Shared Key (PSK)",
+  "cmd_desc_back": "Back"
 }

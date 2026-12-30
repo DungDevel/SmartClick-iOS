@@ -10,15 +10,16 @@ struct ManualIpInputView: View {
 
     @State private var showDiscovery: Bool = false
     @State private var pskKey: String = ""
+    @State private var tvNameInput: String = ""
 
-    private var isValidIp: Bool {
-        let trimmed = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = trimmed.split(separator: ".")
-        guard parts.count == 4 else { return false }
-        return parts.allSatisfy { part in
-            guard let num = Int(part), num >= 0 && num <= 255 else { return false }
-            return true
+    private var isValidInput: Bool {
+        let trimmedIp = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard TvIpValidator.isValidLocalIp(trimmedIp) else { return false }
+        if selectedBrand == "sony" {
+            let trimmedPsk = pskKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedPsk.isEmpty { return false }
         }
+        return true
     }
 
     var body: some View {
@@ -33,6 +34,10 @@ struct ManualIpInputView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+
+            TextField(localization.localized("connect_tv"), text: $tvNameInput)
+                .textFieldStyle(RoundedBorderTextFieldStyle())
                 .padding(.horizontal, 32)
 
             TextField(localization.localized("manual_ip_hint"), text: $ipAddress)
@@ -65,7 +70,9 @@ struct ManualIpInputView: View {
 
             Button(action: {
                 let store = TvDeviceStore.shared
-                let newDevice = SavedTvDevice(name: "\(selectedBrand.uppercased()) TV", ipAddress: ipAddress, protocolType: selectedBrand, isActive: true)
+                let trimmedName = tvNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                let finalName = trimmedName.isEmpty ? "\(selectedBrand.uppercased()) TV" : trimmedName
+                let newDevice = SavedTvDevice(name: finalName, ipAddress: ipAddress, protocolType: selectedBrand, isActive: true)
                 try? store.addDevice(newDevice)
                 if selectedBrand == "sony" && !pskKey.isEmpty {
                     KeychainHelper.shared.save(key: "sony_psk_\(ipAddress)", value: pskKey)
@@ -77,12 +84,12 @@ struct ManualIpInputView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(isValidIp ? Color.accentColor : Color.gray)
+                    .background(isValidInput ? Color.accentColor : Color.gray)
                     .foregroundColor(.white)
                     .cornerRadius(14)
                     .padding(.horizontal, 24)
             }
-            .disabled(!isValidIp)
+            .disabled(!isValidInput)
             .padding(.bottom, 30)
         }
     }

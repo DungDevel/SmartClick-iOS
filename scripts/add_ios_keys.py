@@ -74,7 +74,8 @@ EXTRA_EN = {
     "channel_not_configured": "Channel not configured",
     "cmd_desc_open_channel": "Open Channel: %@",
     "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
-    "psk_hint": "Pre-Shared Key (PSK)"
+    "psk_hint": "Pre-Shared Key (PSK)",
+    "cmd_desc_back": "Back"
 }
 
 EXTRA_VI = {
@@ -101,6 +102,7 @@ EXTRA_VI = {
     "roku_instructions": "Bật Settings > System > Advanced system settings > Control by mobile apps > Enabled.",
     "sony_instructions": "Bật Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
     "psk_hint": "Pre-Shared Key (PSK)",
+    "cmd_desc_back": "Quay lại",
     "troubleshooting_title": "Không kết nối được?",
     "troubleshooting_items": "• TV đang bật\n• Không dùng Wi-Fi khách\n• Tắt VPN trên iPhone\n• Kiểm tra lại IP\n• Gửi Nhật ký kết nối",
     "feedback_empty_error": "Vui lòng nhập nội dung.",
