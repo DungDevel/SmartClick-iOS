@@ -85,4 +85,40 @@ final class LocalizationTests: XCTestCase {
             }
         }
     }
+
+    func testTranslationsHaveNoUntranslatedEnglishStringsWithSpaces() {
+        let langs = ["ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt_BR", "ru", "th", "tr", "zh_CN"]
+        guard let enUrl = Bundle.module.url(forResource: "en", withExtension: "json"),
+              let enData = try? Data(contentsOf: enUrl),
+              let enDict = try? JSONSerialization.jsonObject(with: enData) as? [String: String] else {
+            XCTFail("Could not load en.json")
+            return
+        }
+
+        let exceptions: [String: String] = [:]
+
+        for lang in langs {
+            guard let url = Bundle.module.url(forResource: lang, withExtension: "json"),
+                  let data = try? Data(contentsOf: url),
+                  let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
+                XCTFail("Could not load \(lang).json")
+                continue
+            }
+
+            for (key, enVal) in enDict {
+                if enVal.contains(" ") {
+                    if key.hasPrefix("language_") || key == "app_version_info" || key == "smartclick_premium" || key == "psk_hint" {
+                        continue
+                    }
+                    if let langVal = dict[key] {
+                        let exceptionKey = "\(lang).\(key)"
+                        if exceptions[exceptionKey] != nil {
+                            continue
+                        }
+                        XCTAssertNotEqual(langVal, enVal, "Language '\(lang)' has untranslated English string with space for key '\(key)': '\(enVal)'")
+                    }
+                }
+            }
+        }
+    }
 }
