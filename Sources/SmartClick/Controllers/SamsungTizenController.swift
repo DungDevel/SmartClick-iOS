@@ -108,9 +108,8 @@ public class SamsungTizenController: ObservableObject, ITvController {
         }
 
         switch command {
-        case .text:
-            feedbackMessage = "Text input not supported on Samsung TV"
-            ConnectionLogStore.shared.addLog("SamsungTV: Text input not supported")
+        case .text(let str):
+            await sendText(str)
             return
         case .backspace:
             await sendRawKey("KEY_BACKSPACE")
@@ -145,6 +144,47 @@ public class SamsungTizenController: ObservableObject, ITvController {
             feedbackMessage = "Failed to send command"
             handleConnectionLoss()
         }
+    }
+
+    private func sendText(_ text: String) async {
+        guard let msg1 = SamsungMessageBuilder.buildTextEmitMessage(),
+              let msg2 = SamsungMessageBuilder.buildTextStringMessage(text: text),
+              let msg3 = SamsungMessageBuilder.buildTextEndMessage() else {
+            return
+        }
+        let messages = [msg1, msg2, msg3]
+        for jsonString in messages {
+            let message = URLSessionWebSocketTask.Message.string(jsonString)
+            do {
+                try await webSocketTask?.send(message)
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            } catch {
+                ConnectionLogStore.shared.addLog("SamsungTV: Failed to send text input, connection lost.")
+                feedbackMessage = "Failed to send text input"
+                handleConnectionLoss()
+                return
+            }
+        }
+        ConnectionLogStore.shared.addLog("SamsungTV: Sent text input")
+        feedbackMessage = "Sent text input"
+    }
+
+    public func launchApp(appId: String) async -> Bool {
+        guard case .connected = connectionState, !currentIp.isEmpty else { return false }
+        guard let url = URL(string: "http://\(currentIp):8001/api/v2/applications/\(appId)") else { return false }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5.0
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+            if let httpResponse = response as? HTTPURLResponse {
+                ConnectionLogStore.shared.addLog("SamsungTV: Launch app ID \(appId) HTTP status \(httpResponse.statusCode)")
+                return (200...299).contains(httpResponse.statusCode)
+            }
+        } catch {
+            ConnectionLogStore.shared.addLog("SamsungTV: Launch app error: \(error.localizedDescription)")
+        }
+        return false
     }
 
     private func handleConnectionLoss() {

@@ -17,4 +17,19 @@ final class SamsungKeyMapperTests: XCTestCase {
         XCTAssertTrue(msg!.contains("KEY_ENTER"))
         XCTAssertTrue(msg!.contains("ms.remote.control"))
     }
+
+    func testTextBuilder() {
+        let emitMsg = SamsungMessageBuilder.buildTextEmitMessage()
+        XCTAssertNotNil(emitMsg)
+        XCTAssertTrue(emitMsg!.contains("custom.remote.textReceived"))
+
+        let stringMsg = SamsungMessageBuilder.buildTextStringMessage(text: "Xin chào")
+        XCTAssertNotNil(stringMsg)
+        XCTAssertTrue(stringMsg!.contains("SendInputString"))
+        XCTAssertTrue(stringMsg!.contains("DataOfCmd"))
+
+        let endMsg = SamsungMessageBuilder.buildTextEndMessage()
+        XCTAssertNotNil(endMsg)
+        XCTAssertTrue(endMsg!.contains("SendInputEnd"))
+    }
 }
