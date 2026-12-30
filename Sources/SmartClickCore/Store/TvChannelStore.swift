@@ -58,9 +58,6 @@ public final class TvChannelStore: TvChannelStoreBase, @unchecked Sendable {
         if let index = current.firstIndex(where: { TvChannelStore.normalizeChannelName($0.name) == normalizedNew }) {
             current[index].name = trimmedName
             current[index].number = number
-        } else if let index = current.firstIndex(where: { $0.number == number }) {
-            current[index].name = trimmedName
-            current[index].number = number
         } else {
             current.append(TvChannel(name: trimmedName, number: number))
         }
@@ -84,12 +81,17 @@ public final class TvChannelStore: TvChannelStoreBase, @unchecked Sendable {
     }
 
     public func findChannel(byName query: String) -> Int? {
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        for suffix in [" cho tôi", " giúp tôi", " đi", " nhé", " for me", " please"] {
+            if let range = trimmedQuery.range(of: suffix, options: [.caseInsensitive, .anchored, .backwards]) {
+                trimmedQuery.removeSubrange(range)
+            }
+        }
         let normQuery = TvChannelStore.normalizeChannelName(trimmedQuery)
 
         for ch in channels {
             let normName = TvChannelStore.normalizeChannelName(ch.name)
-            if normName == normQuery || normName.contains(normQuery) || normQuery.contains(normName) {
+            if normName == normQuery {
                 return ch.number
             }
         }

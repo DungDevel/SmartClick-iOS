@@ -11,6 +11,8 @@ final class TvChannelStoreTests: XCTestCase {
         XCTAssertEqual(store.findChannel(byName: "vtv2"), 2)
         XCTAssertEqual(store.findChannel(byName: "VTV 2"), 2)
         XCTAssertEqual(store.findChannel(byName: "2"), 2)
+        XCTAssertNil(store.findChannel(byName: "VTV20"))
+        XCTAssertEqual(store.findChannel(byName: "VTV2 cho tôi"), 2)
 
         // Invalid input should not be added
         store.addChannel(name: "", number: 5)

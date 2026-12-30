@@ -44,7 +44,7 @@ struct TvChannelsView: View {
                             VStack(alignment: .leading) {
                                 Text(channel.name)
                                     .fontWeight(.semibold)
-                                Text("Channel \(channel.number)")
+                                Text("\(localization.localized("channel_number")): \(channel.number)")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
