@@ -8,6 +8,13 @@ struct AndroidTvPairingView: View {
 
     @State private var ipAddress: String = ""
     @State private var pinCode: String = ""
+    
+    private var canStart: Bool {
+        switch session.pairingState {
+        case .idle, .failed, .success: return true
+        default: return false
+        }
+    }
 
     var body: some View {
         Form {
@@ -18,7 +25,7 @@ struct AndroidTvPairingView: View {
 
                 TextField(localization.localized("manual_ip_hint"), text: $ipAddress)
                     .keyboardType(.numbersAndPunctuation)
-                    .disabled(session.pairingState != .idle && session.pairingState != .failed(""))
+                    .disabled(!canStart)
 
                 if session.pairingState == .waitingForPin || session.pairingState == .pairing {
                     TextField(localization.localized("enter_pin_prompt"), text: $pinCode)
@@ -62,7 +69,7 @@ struct AndroidTvPairingView: View {
                     }
                 }
 
-                if session.pairingState == .idle || session.pairingState == .failed("") {
+                if canStart {
                     Button(localization.localized("pair_button")) {
                         let trimmedIp = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !trimmedIp.isEmpty else { return }

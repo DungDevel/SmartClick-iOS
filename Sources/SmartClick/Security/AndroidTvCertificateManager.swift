@@ -2,6 +2,7 @@
 import Foundation
 import Security
 import Network
+import SmartClickCore
 
 public final class AndroidTvCertificateManager: Sendable {
     public static let shared = AndroidTvCertificateManager()
@@ -90,7 +91,7 @@ public final class AndroidTvCertificateManager: Sendable {
         let subject = nameSeq
 
         let notBefore = Array("150101000000Z".utf8)
-        let notAfter = Array("501231235959Z".utf8)
+        let notAfter = Array("491231235959Z".utf8)
         var validityContent: [UInt8] = [0x17, UInt8(notBefore.count)]
         validityContent.append(contentsOf: notBefore)
         validityContent.append(0x17)
@@ -101,7 +102,7 @@ public final class AndroidTvCertificateManager: Sendable {
         validitySeq.append(contentsOf: encodeLength(validityContent.count))
         validitySeq.append(contentsOf: validityContent)
 
-        let spki = Array(publicKeyDER)
+        let spki = Array(AndroidTvPairingCrypto.wrapSubjectPublicKeyInfo(pkcs1DER: publicKeyDER))
 
         var tbsContent: [UInt8] = []
         tbsContent.append(contentsOf: [0xa0, 0x03, 0x02, 0x01, 0x02])

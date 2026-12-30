@@ -26,6 +26,16 @@ public class AndroidTvPairingSession: ObservableObject {
     private var clientModulus: Data?
     private var clientExponent: Data?
     private var pendingPin: String = ""
+    private var watchdog: Task<Void, Never>?
+
+    private func armTimeout(_ seconds: UInt64) {
+        watchdog?.cancel()
+        watchdog = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.failPairing("Timeout")
+        }
+    }
 
     public func startPairing(ipAddress: String) {
         guard RokuUrlBuilder.isLocalIp(ipAddress) else {
@@ -121,6 +131,7 @@ public class AndroidTvPairingSession: ObservableObject {
         }
 
         connection?.start(queue: .global())
+        armTimeout(15)
     }
 
     public func providePin(_ pin: String) {
@@ -131,6 +142,7 @@ public class AndroidTvPairingSession: ObservableObject {
             return
         }
         self.pendingPin = trimmed
+        armTimeout(10)
         pairingState = .pairing
         feedbackMessage = "Sending secret..."
         Task {
@@ -139,6 +151,7 @@ public class AndroidTvPairingSession: ObservableObject {
     }
 
     public func cancel() {
+        watchdog?.cancel()
         connection?.cancel()
         connection = nil
         pairingState = .idle
@@ -191,6 +204,7 @@ public class AndroidTvPairingSession: ObservableObject {
             }
 
             pairingState = .waitingForPin
+            armTimeout(60)
             feedbackMessage = "Enter 6-character PIN shown on TV"
             ConnectionLogStore.shared.addLog("AndroidTV: ConfigurationAck received, waiting for PIN input")
 
@@ -235,6 +249,7 @@ public class AndroidTvPairingSession: ObservableObject {
             }
 
             pairingState = .success
+            watchdog?.cancel()
             feedbackMessage = "Pairing successful!"
             ConnectionLogStore.shared.addLog("AndroidTV: Pairing successful")
 
@@ -301,6 +316,8 @@ public class AndroidTvPairingSession: ObservableObject {
     }
 
     private func failPairing(_ reason: String) {
+        guard connection != nil else { return }
+        watchdog?.cancel()
         pairingState = .failed(reason)
         feedbackMessage = reason
         ConnectionLogStore.shared.addLog("AndroidTV: Failed - \(reason)")
