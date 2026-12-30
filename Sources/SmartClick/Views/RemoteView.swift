@@ -94,6 +94,7 @@ struct RemoteView<T: ITvController>: View {
     }
 
     private func connectOrUpdate() {
+        ipInput = ipInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard TvIpValidator.isValidLocalIp(ipInput) else { return }
         let store = TvDeviceStore.shared
         let active = store.devices.first(where: { $0.isActive }) ?? store.devices.first
