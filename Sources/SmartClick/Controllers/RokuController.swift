@@ -76,8 +76,6 @@ public class RokuController: ObservableObject, ITvController {
         switch command {
         case .text(let str):
             for char in str {
-                feedbackMessage = "Sent text"
-                ConnectionLogStore.shared.addLog("RokuTV: Sent text input")
                 let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
                 let encoded = String(char).addingPercentEncoding(withAllowedCharacters: safe) ?? ""
                 let success = await sendKeyBool("Lit_\(encoded)")
@@ -85,6 +83,8 @@ public class RokuController: ObservableObject, ITvController {
                     return
                 }
             }
+            feedbackMessage = "Sent text"
+            ConnectionLogStore.shared.addLog("RokuTV: Sent text input")
             return
         default:
             break
