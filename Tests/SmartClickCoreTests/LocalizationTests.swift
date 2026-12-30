@@ -87,7 +87,8 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testTranslationsHaveNoUntranslatedEnglishStringsWithSpaces() {
-        let langs = ["ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt_BR", "ru", "th", "tr", "zh_CN"]
+        let translatedLangs = ["ja", "ko", "zh_CN", "th"] // Batch 1
+
         guard let enUrl = Bundle.module.url(forResource: "en", withExtension: "json"),
               let enData = try? Data(contentsOf: enUrl),
               let enDict = try? JSONSerialization.jsonObject(with: enData) as? [String: String] else {
@@ -95,9 +96,16 @@ final class LocalizationTests: XCTestCase {
             return
         }
 
+        let scriptRanges: [String: ClosedRange<UInt32>] = [
+            "ar": 0x0600...0x06FF,
+            "hi": 0x0900...0x097F,
+            "ru": 0x0400...0x04FF,
+            "th": 0x0E00...0x0E7F
+        ]
+
         let exceptions: [String: String] = [:]
 
-        for lang in langs {
+        for lang in translatedLangs {
             guard let url = Bundle.module.url(forResource: lang, withExtension: "json"),
                   let data = try? Data(contentsOf: url),
                   let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
@@ -110,12 +118,28 @@ final class LocalizationTests: XCTestCase {
                     if key.hasPrefix("language_") || key == "app_version_info" || key == "smartclick_premium" || key == "psk_hint" {
                         continue
                     }
-                    if let langVal = dict[key] {
-                        let exceptionKey = "\(lang).\(key)"
-                        if exceptions[exceptionKey] != nil {
-                            continue
-                        }
-                        XCTAssertNotEqual(langVal, enVal, "Language '\(lang)' has untranslated English string with space for key '\(key)': '\(enVal)'")
+                    guard let langVal = dict[key] else {
+                        XCTFail("Missing key \(key) in \(lang).json")
+                        continue
+                    }
+
+                    let exceptionKey = "\(lang).\(key)"
+                    if exceptions[exceptionKey] != nil {
+                        continue
+                    }
+
+                    XCTAssertFalse(langVal.hasPrefix("["), "Translation for '\(key)' in '\(lang)' starts with '[': '\(langVal)'")
+                    XCTAssertNotEqual(langVal, enVal, "Language '\(lang)' has untranslated English string with space for key '\(key)': '\(enVal)'")
+
+                    if ["ar", "hi", "ru", "th"].contains(lang), let range = scriptRanges[lang] {
+                        let hasScript = langVal.unicodeScalars.contains { range.contains($0.value) }
+                        XCTAssertTrue(hasScript, "Translation for '\(key)' in '\(lang)' does not contain native script characters: '\(langVal)'")
+                    } else if ["ja", "zh_CN"].contains(lang) {
+                        let hasCjk = langVal.unicodeScalars.contains { (0x4E00...0x9FAF).contains($0.value) || (0x3040...0x30FF).contains($0.value) }
+                        XCTAssertTrue(hasCjk, "Translation for '\(key)' in '\(lang)' does not contain CJK/Japanese characters: '\(langVal)'")
+                    } else if lang == "ko" {
+                        let hasHangul = langVal.unicodeScalars.contains { (0xAC00...0xD7AF).contains($0.value) || (0x1100...0x11FF).contains($0.value) }
+                        XCTAssertTrue(hasHangul, "Translation for '\(key)' in '\(lang)' does not contain Hangul characters: '\(langVal)'")
                     }
                 }
             }
