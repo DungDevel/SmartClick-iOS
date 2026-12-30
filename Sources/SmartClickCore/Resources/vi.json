@@ -486,5 +486,7 @@
   "channel_not_configured": "chưa khai số kênh",
   "cmd_desc_open_channel": "Mở kênh: %@",
   "sony_instructions": "Bật Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
-  "psk_hint": "Pre-Shared Key (PSK)"
+  "psk_hint": "Pre-Shared Key (PSK)",
+  "vizio_pairing_title": "Ghép nối Vizio TV (thử nghiệm)",
+  "vizio_pairing_desc": "Nhập địa chỉ IP Vizio TV và mã PIN hiển thị trên màn hình."
 }

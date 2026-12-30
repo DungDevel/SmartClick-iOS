@@ -12,6 +12,7 @@ struct ContentView: View {
     @StateObject private var lgController = LgWebOsController()
     @StateObject private var rokuController = RokuController()
     @StateObject private var sonyController = SonyController()
+    @StateObject private var vizioController = VizioController()
     @ObservedObject private var deviceStore = TvDeviceStore.shared
     @ObservedObject private var localization = LocalizationManager.shared
 
@@ -28,8 +29,9 @@ struct ContentView: View {
                                 Text("LG webOS").tag("lg")
                                 Text("Roku").tag("roku")
                                 Text("Sony Bravia").tag("sony")
+                                Text("Vizio SmartCast").tag("vizio")
                             }
-                            .pickerStyle(SegmentedPickerStyle())
+                            .pickerStyle(.menu)
                             .padding()
 
                             if tvProtocol == "samsung" {
@@ -38,6 +40,8 @@ struct ContentView: View {
                                 RemoteView(controller: lgController)
                             } else if tvProtocol == "sony" {
                                 RemoteView(controller: sonyController)
+                            } else if tvProtocol == "vizio" {
+                                RemoteView(controller: vizioController)
                             } else {
                                 RemoteView(controller: rokuController)
                             }
@@ -110,12 +114,15 @@ struct ContentView: View {
             await lgController.disconnect()
             await rokuController.disconnect()
             await sonyController.disconnect()
+            await vizioController.disconnect()
             if tvProtocol == "samsung" {
                 await samsungController.connect(ipAddress: ip)
             } else if tvProtocol == "lg" {
                 await lgController.connect(ipAddress: ip)
             } else if tvProtocol == "sony" {
                 await sonyController.connect(ipAddress: ip)
+            } else if tvProtocol == "vizio" {
+                await vizioController.connect(ipAddress: ip)
             } else {
                 await rokuController.connect(ipAddress: ip)
             }

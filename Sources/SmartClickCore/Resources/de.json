@@ -486,5 +486,9 @@
   "channel_not_configured": "Channel not configured",
   "cmd_desc_open_channel": "Open Channel: %@",
   "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
-  "psk_hint": "Pre-Shared Key (PSK)"
+  "psk_hint": "Pre-Shared Key (PSK)",
+  "vizio_pairing_title": "Vizio Pairing (Experimental)",
+  "vizio_pairing_desc": "Enter your Vizio TV IP address and the PIN displayed on the screen.",
+  "pair_button": "Start Pairing",
+  "enter_pin_prompt": "Enter PIN"
 }

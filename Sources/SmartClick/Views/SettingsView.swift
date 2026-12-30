@@ -94,6 +94,8 @@ struct SettingsView: View {
                                         KeychainHelper.shared.delete(key: "lg_cert_sha256")
                                     } else if device.protocolType == "sony" {
                                         KeychainHelper.shared.delete(key: "sony_psk_\(device.ipAddress)")
+                                    } else if device.protocolType == "vizio" {
+                                        KeychainHelper.shared.delete(key: "vizio_auth_token_\(device.ipAddress)")
                                     }
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
@@ -110,6 +112,12 @@ struct SettingsView: View {
                 Section(header: Text(localization.localized("my_tv_channels"))) {
                     NavigationLink(destination: TvChannelsView()) {
                         Label(localization.localized("my_tv_channels"), systemImage: "tv")
+                    }
+                }
+
+                Section(header: Text(localization.localized("vizio_pairing_title"))) {
+                    NavigationLink(destination: VizioPairingView()) {
+                        Label(localization.localized("vizio_pairing_title"), systemImage: "tv.badge.wifi")
                     }
                 }
 

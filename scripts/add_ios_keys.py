@@ -74,7 +74,11 @@ EXTRA_EN = {
     "channel_not_configured": "Channel not configured",
     "cmd_desc_open_channel": "Open Channel: %@",
     "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
-    "psk_hint": "Pre-Shared Key (PSK)"
+    "psk_hint": "Pre-Shared Key (PSK)",
+    "vizio_pairing_title": "Vizio Pairing (Experimental)",
+    "vizio_pairing_desc": "Enter your Vizio TV IP address and the PIN displayed on the screen.",
+    "pair_button": "Start Pairing",
+    "enter_pin_prompt": "Enter PIN"
 }
 
 EXTRA_VI = {
@@ -101,6 +105,8 @@ EXTRA_VI = {
     "roku_instructions": "Bật Settings > System > Advanced system settings > Control by mobile apps > Enabled.",
     "sony_instructions": "Bật Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
     "psk_hint": "Pre-Shared Key (PSK)",
+    "vizio_pairing_title": "Ghép nối Vizio TV (thử nghiệm)",
+    "vizio_pairing_desc": "Nhập địa chỉ IP Vizio TV và mã PIN hiển thị trên màn hình.",
     "troubleshooting_title": "Không kết nối được?",
     "troubleshooting_items": "• TV đang bật\n• Không dùng Wi-Fi khách\n• Tắt VPN trên iPhone\n• Kiểm tra lại IP\n• Gửi Nhật ký kết nối",
     "feedback_empty_error": "Vui lòng nhập nội dung.",
