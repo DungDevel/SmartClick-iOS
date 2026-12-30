@@ -484,5 +484,7 @@
   "no_saved_channels": "No saved channels yet.",
   "invalid_channel_input": "Invalid channel name or number.",
   "channel_not_configured": "Channel not configured",
-  "cmd_desc_open_channel": "Open Channel: %@"
+  "cmd_desc_open_channel": "Open Channel: %@",
+  "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
+  "psk_hint": "Pre-Shared Key (PSK)"
 }

@@ -28,6 +28,10 @@ struct HowToConnectView: View {
                     .font(.headline)
                 Text(localization.localized("roku_instructions"))
 
+                Text("Sony")
+                    .font(.headline)
+                Text(localization.localized("sony_instructions"))
+
                 Divider()
 
                 Text(localization.localized("troubleshooting_title"))

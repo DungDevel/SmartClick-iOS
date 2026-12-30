@@ -26,6 +26,7 @@ struct SettingsView: View {
     @State private var renameText: String = ""
     @State private var showRenameAlert: Bool = false
     @State private var showDiscovery: Bool = false
+    @State private var newTvPsk: String = ""
 
     var body: some View {
         NavigationView {
@@ -91,6 +92,8 @@ struct SettingsView: View {
                                     } else if device.protocolType == "lg" {
                                         KeychainHelper.shared.delete(key: "lg_client_key")
                                         KeychainHelper.shared.delete(key: "lg_cert_sha256")
+                                    } else if device.protocolType == "sony" {
+                                        KeychainHelper.shared.delete(key: "sony_psk_\(device.ipAddress)")
                                     }
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
@@ -199,9 +202,16 @@ struct SettingsView: View {
                         Text("Samsung Tizen").tag("samsung")
                         Text("LG webOS").tag("lg")
                         Text("Roku").tag("roku")
+                        Text("Sony Bravia").tag("sony")
                     }
                     .pickerStyle(SegmentedPickerStyle())
                     .padding(.horizontal)
+
+                    if newTvProtocol == "sony" {
+                        SecureField(localization.localized("psk_hint"), text: $newTvPsk)
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .padding(.horizontal)
+                    }
 
                     Button(action: { showDiscovery = true }) {
                         HStack {
@@ -222,9 +232,13 @@ struct SettingsView: View {
                         if !newTvName.isEmpty && !newTvIp.isEmpty {
                             let newDev = SavedTvDevice(name: newTvName, ipAddress: newTvIp, protocolType: newTvProtocol, isActive: true)
                             try? deviceStore.addDevice(newDev)
+                            if newTvProtocol == "sony" && !newTvPsk.isEmpty {
+                                KeychainHelper.shared.save(key: "sony_psk_\(newTvIp)", value: newTvPsk)
+                            }
                             tvProtocol = newTvProtocol
                             newTvName = ""
                             newTvIp = ""
+                            newTvPsk = ""
                             showAddTvSheet = false
                         }
                     }

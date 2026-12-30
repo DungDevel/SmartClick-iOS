@@ -484,5 +484,7 @@
   "no_saved_channels": "Chưa có kênh nào.",
   "invalid_channel_input": "Tên kênh rỗng hoặc số không hợp lệ.",
   "channel_not_configured": "chưa khai số kênh",
-  "cmd_desc_open_channel": "Mở kênh: %@"
+  "cmd_desc_open_channel": "Mở kênh: %@",
+  "sony_instructions": "Bật Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
+  "psk_hint": "Pre-Shared Key (PSK)"
 }

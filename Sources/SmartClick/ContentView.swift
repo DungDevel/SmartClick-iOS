@@ -11,6 +11,7 @@ struct ContentView: View {
     @StateObject private var samsungController = SamsungTizenController()
     @StateObject private var lgController = LgWebOsController()
     @StateObject private var rokuController = RokuController()
+    @StateObject private var sonyController = SonyController()
     @ObservedObject private var deviceStore = TvDeviceStore.shared
     @ObservedObject private var localization = LocalizationManager.shared
 
@@ -26,6 +27,7 @@ struct ContentView: View {
                                 Text("Samsung Tizen").tag("samsung")
                                 Text("LG webOS").tag("lg")
                                 Text("Roku").tag("roku")
+                                Text("Sony Bravia").tag("sony")
                             }
                             .pickerStyle(SegmentedPickerStyle())
                             .padding()
@@ -34,6 +36,8 @@ struct ContentView: View {
                                 RemoteView(controller: samsungController)
                             } else if tvProtocol == "lg" {
                                 RemoteView(controller: lgController)
+                            } else if tvProtocol == "sony" {
+                                RemoteView(controller: sonyController)
                             } else {
                                 RemoteView(controller: rokuController)
                             }
@@ -99,10 +103,13 @@ struct ContentView: View {
             await samsungController.disconnect()
             await lgController.disconnect()
             await rokuController.disconnect()
+            await sonyController.disconnect()
             if tvProtocol == "samsung" {
                 await samsungController.connect(ipAddress: ip)
             } else if tvProtocol == "lg" {
                 await lgController.connect(ipAddress: ip)
+            } else if tvProtocol == "sony" {
+                await sonyController.connect(ipAddress: ip)
             } else {
                 await rokuController.connect(ipAddress: ip)
             }

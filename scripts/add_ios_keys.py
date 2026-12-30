@@ -72,7 +72,9 @@ EXTRA_EN = {
     "no_saved_channels": "No saved channels yet.",
     "invalid_channel_input": "Invalid channel name or number.",
     "channel_not_configured": "Channel not configured",
-    "cmd_desc_open_channel": "Open Channel: %@"
+    "cmd_desc_open_channel": "Open Channel: %@",
+    "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
+    "psk_hint": "Pre-Shared Key (PSK)"
 }
 
 EXTRA_VI = {
@@ -97,6 +99,8 @@ EXTRA_VI = {
     "samsung_instructions": "Bấm Allow trên màn hình TV Samsung khi có thông báo.",
     "lg_instructions": "Chấp nhận yêu cầu kết nối trên màn hình TV LG.",
     "roku_instructions": "Bật Settings > System > Advanced system settings > Control by mobile apps > Enabled.",
+    "sony_instructions": "Bật Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
+    "psk_hint": "Pre-Shared Key (PSK)",
     "troubleshooting_title": "Không kết nối được?",
     "troubleshooting_items": "• TV đang bật\n• Không dùng Wi-Fi khách\n• Tắt VPN trên iPhone\n• Kiểm tra lại IP\n• Gửi Nhật ký kết nối",
     "feedback_empty_error": "Vui lòng nhập nội dung.",

@@ -11,7 +11,7 @@ struct BrandSelectionView: View {
         ("Samsung Tizen", "samsung", "tv", true),
         ("LG webOS", "lg", "tv", true),
         ("Roku TV", "roku", "play.tv", true),
-        ("Android TV", "androidtv", "tv.inset.filled", false)
+        ("Sony Bravia", "sony", "tv", true)
     ]
 
     var body: some View {

@@ -26,5 +26,6 @@ wsl -d Ubuntu -- bash -lc "cd /mnt/e/smartclick/ios/SmartClick && swift test && 
 - **Quản lý tài khoản**: Nút "Xóa tài khoản" (Delete Account) đã tạm ẩn do chưa có đăng nhập tài khoản thật — bắt buộc phải triển khai lại khi có đăng nhập thật. (Đã ghi nhận)
 - **Việc còn dở / Nợ kỹ thuật**:
   - Voice Search & Cast hiển thị "Sắp hỗ trợ" (giữ nguyên theo yêu cầu).
-  - Nghiệm thu trên phần cứng thiết bị TV thật (Samsung Tizen, LG webOS) cần máy Mac / thiết bị thật trong mạng LAN.
+  - Sony Bravia: Tích hợp qua IRCC-IP với Pre-Shared Key (PSK). Chưa thử TV thật; đời mới có thể yêu cầu khóa từ 16 ký tự và HTTPS, hiện mới hỗ trợ HTTP.
+  - Nghiệm thu trên phần cứng thiết bị TV thật (Samsung Tizen, LG webOS, Sony Bravia, Roku) cần máy Mac / thiết bị thật trong mạng LAN.
 - Trước khi sửa file, xem git log; không hoàn tác các commit sửa tay (đã từng ghi đè cleanQuery và kiểm tra phủ định).

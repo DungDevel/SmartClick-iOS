@@ -9,6 +9,7 @@ struct ManualIpInputView: View {
     var onFinish: () -> Void
 
     @State private var showDiscovery: Bool = false
+    @State private var pskKey: String = ""
 
     private var isValidIp: Bool {
         let trimmed = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -39,6 +40,12 @@ struct ManualIpInputView: View {
                 .keyboardType(.numbersAndPunctuation)
                 .padding(.horizontal, 32)
 
+            if selectedBrand == "sony" {
+                SecureField(localization.localized("psk_hint"), text: $pskKey)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                    .padding(.horizontal, 32)
+            }
+
             Button(action: { showDiscovery = true }) {
                 HStack {
                     Image(systemName: "magnifyingglass")
@@ -60,6 +67,9 @@ struct ManualIpInputView: View {
                 let store = TvDeviceStore.shared
                 let newDevice = SavedTvDevice(name: "\(selectedBrand.uppercased()) TV", ipAddress: ipAddress, protocolType: selectedBrand, isActive: true)
                 try? store.addDevice(newDevice)
+                if selectedBrand == "sony" && !pskKey.isEmpty {
+                    KeychainHelper.shared.save(key: "sony_psk_\(ipAddress)", value: pskKey)
+                }
                 UserDefaults.standard.set(selectedBrand, forKey: "tvProtocol")
                 onFinish()
             }) {
