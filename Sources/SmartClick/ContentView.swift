@@ -14,6 +14,7 @@ struct ContentView: View {
     @StateObject private var sonyController = SonyController()
     @ObservedObject private var deviceStore = TvDeviceStore.shared
     @ObservedObject private var localization = LocalizationManager.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -71,6 +72,9 @@ struct ContentView: View {
                 .onAppear {
                     syncAndConnect()
                 }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { reconnectIfFailed() }
+                }
                 .onChange(of: tvProtocol) { _, _ in
                     connectActiveDevice()
                 }
@@ -98,6 +102,17 @@ struct ContentView: View {
             tvProtocol = active.protocolType
         }
         connectActiveDevice()
+    }
+
+    private func reconnectIfFailed() {
+        let state: TvConnectionState
+        switch tvProtocol {
+        case "samsung": state = samsungController.connectionState
+        case "lg": state = lgController.connectionState
+        case "sony": state = sonyController.connectionState
+        default: state = rokuController.connectionState
+        }
+        if case .error = state { connectActiveDevice() }
     }
 
     private func connectActiveDevice() {
