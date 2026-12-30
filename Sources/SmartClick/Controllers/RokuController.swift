@@ -78,10 +78,11 @@ public class RokuController: ObservableObject, ITvController {
             for char in str {
                 let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
                 let encoded = String(char).addingPercentEncoding(withAllowedCharacters: safe) ?? ""
-                await sendKeySilent("Lit_\(encoded)")
+                let success = await sendKeyBool("Lit_\(encoded)")
+                if !success {
+                    return
+                }
             }
-            feedbackMessage = "Sent text"
-            ConnectionLogStore.shared.addLog("RokuTV: Sent text input")
             return
         default:
             break
@@ -115,12 +116,27 @@ public class RokuController: ObservableObject, ITvController {
         }
     }
 
-    private func sendKeySilent(_ key: String) async {
-        guard let url = RokuUrlBuilder.keypressUrl(ip: currentIp, key: key) else { return }
+    private func sendKeyBool(_ key: String) async -> Bool {
+        guard let url = RokuUrlBuilder.keypressUrl(ip: currentIp, key: key) else { return false }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 3.0
-        _ = try? await URLSession.shared.data(for: request)
+
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+            if let httpResponse = response as? HTTPURLResponse {
+                if httpResponse.statusCode == 403 {
+                    feedbackMessage = "Settings > System > Advanced system settings > Control by mobile apps > Enabled"
+                    return false
+                }
+                if (200...299).contains(httpResponse.statusCode) {
+                    return true
+                }
+            }
+        } catch {
+            feedbackMessage = "Failed to send command"
+        }
+        return false
     }
 
     public func fetchInstalledApps() async {

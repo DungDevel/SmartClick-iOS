@@ -94,14 +94,8 @@ public class SonyController: ObservableObject, ITvController {
         }
 
         switch command {
-        case .text(let str):
-            for char in str {
-                if let mapped = SonyKeyMapper.mapCommand(.numpad(Int(String(char)) ?? 0)) {
-                    await sendKeySilent(mapped)
-                }
-            }
-            feedbackMessage = "Sent text"
-            ConnectionLogStore.shared.addLog("SonyTV: Sent text input")
+        case .text:
+            feedbackMessage = "Text input not supported on Sony TV"
             return
         default:
             break
@@ -153,30 +147,6 @@ public class SonyController: ObservableObject, ITvController {
             feedbackMessage = "Failed to send command"
             connectionState = .error(message: error.localizedDescription)
         }
-    }
-
-    private func sendKeySilent(_ key: String) async {
-        guard let url = URL(string: "http://\(currentIp)/sony/ircc") else { return }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 3.0
-        request.setValue("urn:schemas-sony-com:service:IRCC:1#X_SendIRCC", forHTTPHeaderField: "SOAPACTION")
-        request.setValue("text/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        if !psk.isEmpty {
-            request.setValue(psk, forHTTPHeaderField: "X-Auth-PSK")
-        }
-        let xmlBody = """
-        <?xml version="1.0"?>
-        <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
-          <s:Body>
-            <u:X_SendIRCC xmlns:u="urn:schemas-sony-com:service:IRCC:1">
-              <IRCCCode>\(key)</IRCCCode>
-            </u:X_SendIRCC>
-          </s:Body>
-        </s:Envelope>
-        """
-        request.httpBody = xmlBody.data(using: .utf8)
-        _ = try? await URLSession.shared.data(for: request)
     }
 }
 #endif

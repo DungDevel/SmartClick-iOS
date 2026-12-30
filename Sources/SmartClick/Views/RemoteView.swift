@@ -199,28 +199,28 @@ struct RemoteView<T: ITvController>: View {
                     .fill(Color.secondary.opacity(0.1))
                     .frame(width: 220, height: 220)
 
-                RepeatPressButton(command: .dPadUp, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
+                RepeatPressButton(command: .dPadUp, isConnected: { isConnectedState }, isHapticEnabled: isHapticEnabled, action: { cmd in await controller.sendCommand(cmd) }) {
                     Image(systemName: "chevron.up")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 110, y: 35)
 
-                RepeatPressButton(command: .dPadDown, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
+                RepeatPressButton(command: .dPadDown, isConnected: { isConnectedState }, isHapticEnabled: isHapticEnabled, action: { cmd in await controller.sendCommand(cmd) }) {
                     Image(systemName: "chevron.down")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 110, y: 185)
 
-                RepeatPressButton(command: .dPadLeft, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
+                RepeatPressButton(command: .dPadLeft, isConnected: { isConnectedState }, isHapticEnabled: isHapticEnabled, action: { cmd in await controller.sendCommand(cmd) }) {
                     Image(systemName: "chevron.left")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 35, y: 110)
 
-                RepeatPressButton(command: .dPadRight, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
+                RepeatPressButton(command: .dPadRight, isConnected: { isConnectedState }, isHapticEnabled: isHapticEnabled, action: { cmd in await controller.sendCommand(cmd) }) {
                     Image(systemName: "chevron.right")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
@@ -454,8 +454,8 @@ struct RemoteView<T: ITvController>: View {
 
     @ViewBuilder
     private func repeatRemoteButton(icon: String, title: String, command: RemoteCommand) -> some View {
-        RepeatPressButton(command: command, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in
-            send(cmd)
+        RepeatPressButton(command: command, isConnected: { isConnectedState }, isHapticEnabled: isHapticEnabled, action: { cmd in
+            await controller.sendCommand(cmd)
         }) {
             VStack(spacing: 6) {
                 Image(systemName: icon)
@@ -487,14 +487,16 @@ struct RemoteView<T: ITvController>: View {
 
 struct RepeatPressButton<Label: View>: View {
     let command: RemoteCommand
-    let isConnected: Bool
+    let isConnected: () -> Bool
     let isHapticEnabled: Bool
-    let action: (RemoteCommand) -> Void
+    let action: (RemoteCommand) async -> Void
     let label: () -> Label
 
-    @StateObject private var repeater = RepeaterWrapper()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var holdTask: Task<Void, Never>? = nil
+    @State private var hasRepeated: Bool = false
 
-    init(command: RemoteCommand, isConnected: Bool, isHapticEnabled: Bool, action: @escaping (RemoteCommand) -> Void, @ViewBuilder label: @escaping () -> Label) {
+    init(command: RemoteCommand, isConnected: @escaping () -> Bool, isHapticEnabled: Bool, action: @escaping (RemoteCommand) async -> Void, @ViewBuilder label: @escaping () -> Label) {
         self.command = command
         self.isConnected = isConnected
         self.isHapticEnabled = isHapticEnabled
@@ -503,16 +505,54 @@ struct RepeatPressButton<Label: View>: View {
     }
 
     var body: some View {
-        Button(action: {}) {
+        Button(action: {
+            if !hasRepeated {
+                if isHapticEnabled {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                }
+                Task { await action(command) }
+            }
+            hasRepeated = false
+        }) {
             label()
         }
         .buttonStyle(PressDetectButtonStyle(onPressChanged: { pressed in
             if pressed {
-                repeater.start(command: command, isConnected: isConnected, isHapticEnabled: isHapticEnabled, action: action)
+                hasRepeated = false
+                holdTask?.cancel()
+                holdTask = Task {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    if Task.isCancelled || !isConnected() { return }
+
+                    if isHapticEnabled {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    }
+                    hasRepeated = true
+
+                    var count = 0
+                    while count < 30 {
+                        if Task.isCancelled || !isConnected() { break }
+                        await action(command)
+                        count += 1
+                        if count >= 30 { break }
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                    }
+                }
             } else {
-                repeater.cancel()
+                holdTask?.cancel()
+                holdTask = nil
             }
         }))
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase != .active {
+                holdTask?.cancel()
+                holdTask = nil
+            }
+        }
+        .onDisappear {
+            holdTask?.cancel()
+            holdTask = nil
+        }
     }
 }
 
@@ -525,30 +565,6 @@ struct PressDetectButtonStyle: ButtonStyle {
             .onChange(of: configuration.isPressed) { _, pressed in
                 onPressChanged(pressed)
             }
-    }
-}
-
-@MainActor
-final class RepeaterWrapper: ObservableObject {
-    private let coreRepeater = PressHoldRepeater()
-
-    func start(command: RemoteCommand, isConnected: Bool, isHapticEnabled: Bool, action: @escaping (RemoteCommand) -> Void) {
-        Task {
-            await coreRepeater.startPress(
-                command: command,
-                isSupportedCheck: { isConnected },
-                executeCommand: { action(command) },
-                onRepeatStart: {
-                    if isHapticEnabled {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    }
-                }
-            )
-        }
-    }
-
-    func cancel() {
-        coreRepeater.cancel()
     }
 }
 #endif
