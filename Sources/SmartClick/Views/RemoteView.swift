@@ -10,6 +10,9 @@ struct RemoteView<T: ITvController>: View {
     @State private var typedText: String = ""
     @State private var showVoiceSearch: Bool = false
     @State private var showPowerConfirm: Bool = false
+    @State private var isSwitchingChannel: Bool = false
+    @ObservedObject private var channelStore = TvChannelStore.shared
+    @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
     @AppStorage("isHapticEnabled") private var isHapticEnabled: Bool = true
 
     var body: some View {
@@ -288,6 +291,7 @@ struct RemoteView<T: ITvController>: View {
 
     private var numpadContent: some View {
         VStack(spacing: 16) {
+            favoriteChannels
             let rows = [
                 ["1", "2", "3"],
                 ["4", "5", "6"],
@@ -355,6 +359,40 @@ struct RemoteView<T: ITvController>: View {
             .sheet(isPresented: $showVoiceSearch) {
                 VoiceSearchView(controller: controller)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var favoriteChannels: some View {
+        if tvProtocol != "lg" && !channelStore.channels.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(channelStore.channels) { channel in
+                        Button(channel.name) { openChannel(channel.number) }
+                            .buttonStyle(.bordered)
+                            .disabled(isSwitchingChannel)
+                    }
+                }
+            }
+        }
+    }
+
+    private func openChannel(_ number: Int) {
+        guard !isSwitchingChannel else { return }
+        isSwitchingChannel = true
+        if isHapticEnabled {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
+        Task { @MainActor in
+            defer { isSwitchingChannel = false }
+            for character in String(number) {
+                guard let digit = character.wholeNumberValue,
+                    case .connected = controller.connectionState else { return }
+                await controller.sendCommand(.numpad(digit))
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+            guard case .connected = controller.connectionState else { return }
+            await controller.sendCommand(.ok)
         }
     }
 
