@@ -306,6 +306,7 @@ struct RemoteView<T: ITvController>: View {
                         .foregroundColor(.secondary)
                 }
             }
+            .onTapGesture { send(.ok) }
             .gesture(
                 DragGesture(minimumDistance: 10)
                     .onEnded { value in
