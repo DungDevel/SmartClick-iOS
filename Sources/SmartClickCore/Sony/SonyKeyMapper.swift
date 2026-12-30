@@ -4,7 +4,7 @@ public struct SonyKeyMapper {
     public static func mapCommand(_ command: RemoteCommand) -> String? {
         switch command {
         case .power:
-            return "AAAAAQAAAAEAAAAuAw=="
+            return "AAAAAQAAAAEAAAAVAw=="
         case .volumeUp:
             return "AAAAAQAAAAEAAAASAw=="
         case .volumeDown:
@@ -26,19 +26,19 @@ public struct SonyKeyMapper {
         case .ok, .enter:
             return "AAAAAQAAAAEAAABlAw=="
         case .back:
-            return "AAAAAQAAAAEAAAjDAw=="
+            return "AAAAAgAAAJcAAAAjAw=="
         case .home:
             return "AAAAAQAAAAEAAABgAw=="
         case .menu:
-            return "AAAAAQAAAAEAAAAwAw=="
+            return "AAAAAgAAAJcAAAA2Aw=="
         case .numpad(let digit):
             switch digit {
             case 0: return "AAAAAQAAAAEAAAAJAw=="
-            case 1: return "AAAAAQAAAAEAAAABAw=="
-            case 2: return "AAAAAQAAAAEAAAACAw=="
-            case 3: return "AAAAAQAAAAEAAAADAw=="
-            case 4: return "AAAAAQAAAAEAAAAEAw=="
-            case 5: return "AAAAAQAAAAEAAAAKAw=="
+            case 1: return "AAAAAQAAAAEAAAAAAw=="
+            case 2: return "AAAAAQAAAAEAAAABAw=="
+            case 3: return "AAAAAQAAAAEAAAACAw=="
+            case 4: return "AAAAAQAAAAEAAAADAw=="
+            case 5: return "AAAAAQAAAAEAAAAEAw=="
             case 6: return "AAAAAQAAAAEAAAAFAw=="
             case 7: return "AAAAAQAAAAEAAAAGAw=="
             case 8: return "AAAAAQAAAAEAAAAHAw=="

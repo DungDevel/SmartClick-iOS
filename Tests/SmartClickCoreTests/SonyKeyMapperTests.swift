@@ -29,5 +29,7 @@ final class SonyKeyMapperTests: XCTestCase {
         XCTAssertEqual(Set(mappedCodes).count, 10, "All 10 digit codes must be unique (không trùng)")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.numpad(0)), "AAAAAQAAAAEAAAAJAw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.numpad(6)), "AAAAAQAAAAEAAAAFAw==")
+        XCTAssertEqual(SonyKeyMapper.mapCommand(.numpad(1)), "AAAAAQAAAAEAAAAAAw==")
+        XCTAssertEqual(SonyKeyMapper.mapCommand(.numpad(5)), "AAAAAQAAAAEAAAAEAw==")
     }
 }

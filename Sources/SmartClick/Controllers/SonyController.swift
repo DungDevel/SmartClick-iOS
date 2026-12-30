@@ -94,14 +94,9 @@ public class SonyController: ObservableObject, ITvController {
         }
 
         switch command {
-        case .text(let str):
-            for char in str {
-                if let mapped = SonyKeyMapper.mapCommand(.numpad(Int(String(char)) ?? 0)) {
-                    await sendKey(mapped)
-                }
-            }
+        case .text:
+            feedbackMessage = "Text input not supported on Sony TV"
             return
-        default:
             break
         }
 
@@ -138,13 +133,18 @@ public class SonyController: ObservableObject, ITvController {
 
         do {
             let (_, response) = try await URLSession.shared.data(for: request)
-            if let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) {
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if (200...299).contains(code) {
                 feedbackMessage = "Sent: \(key)"
             } else {
                 feedbackMessage = "Failed to send command"
+                if code == 401 || code == 403 {
+                    connectionState = .error(message: "Wrong PSK")
+                }
             }
         } catch {
             feedbackMessage = "Failed to send command"
+            connectionState = .error(message: error.localizedDescription)
         }
     }
 }

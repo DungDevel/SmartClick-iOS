@@ -47,7 +47,13 @@ struct ContentView: View {
                         Label(localization.localized("tab_remote"), systemImage: "tv.fill")
                     }
 
-                    AppsView(samsungController: samsungController, lgController: lgController, rokuController: rokuController)
+                    Group {
+                        if tvProtocol == "sony" {
+                            Text(localization.localized("not_supported"))
+                        } else {
+                            AppsView(samsungController: samsungController, lgController: lgController, rokuController: rokuController)
+                        }
+                    }
                         .tabItem {
                             Label(localization.localized("tab_apps"), systemImage: "square.grid.2x2.fill")
                         }
