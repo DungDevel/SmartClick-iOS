@@ -1,7 +1,6 @@
 import Foundation
 
 public struct AndroidTvProtobuf {
-    // MARK: - Varint Encoding / Decoding
     public static func encodeVarint(_ value: UInt64) -> Data {
         var val = value
         var data = Data()
@@ -35,7 +34,6 @@ public struct AndroidTvProtobuf {
         return result
     }
 
-    // MARK: - Protobuf Models & Encoders/Decoders
     public struct OuterMessage: Equatable, Sendable {
         public enum Status: UInt32, Sendable {
             case ok = 200
@@ -78,15 +76,12 @@ public struct AndroidTvProtobuf {
 
         public func serialized() -> Data {
             var data = Data()
-            // field 1: protocol_version (varint)
             data.append(encodeTag(fieldNumber: 1, wireType: 0))
             data.append(encodeVarint(UInt64(protocolVersion)))
 
-            // field 2: status (varint)
             data.append(encodeTag(fieldNumber: 2, wireType: 0))
             data.append(encodeVarint(UInt64(status.rawValue)))
 
-            // field 10: pairing_request
             if let pr = pairingRequest {
                 let prData = pr.serialized()
                 data.append(encodeTag(fieldNumber: 10, wireType: 2))
@@ -94,7 +89,6 @@ public struct AndroidTvProtobuf {
                 data.append(prData)
             }
 
-            // field 11: pairing_request_ack
             if let pra = pairingRequestAck {
                 let praData = pra.serialized()
                 data.append(encodeTag(fieldNumber: 11, wireType: 2))
@@ -102,7 +96,6 @@ public struct AndroidTvProtobuf {
                 data.append(praData)
             }
 
-            // field 20: options
             if let opt = options {
                 let optData = opt.serialized()
                 data.append(encodeTag(fieldNumber: 20, wireType: 2))
@@ -110,7 +103,6 @@ public struct AndroidTvProtobuf {
                 data.append(optData)
             }
 
-            // field 30: configuration
             if let cfg = configuration {
                 let cfgData = cfg.serialized()
                 data.append(encodeTag(fieldNumber: 30, wireType: 2))
@@ -118,7 +110,6 @@ public struct AndroidTvProtobuf {
                 data.append(cfgData)
             }
 
-            // field 31: configuration_ack
             if configurationAck {
                 let ackData = Data()
                 data.append(encodeTag(fieldNumber: 31, wireType: 2))
@@ -126,7 +117,6 @@ public struct AndroidTvProtobuf {
                 data.append(ackData)
             }
 
-            // field 40: secret
             if let sec = secret {
                 let secData = Secret(secret: sec).serialized()
                 data.append(encodeTag(fieldNumber: 40, wireType: 2))
@@ -134,7 +124,6 @@ public struct AndroidTvProtobuf {
                 data.append(secData)
             }
 
-            // field 41: secret_ack
             if let sack = secretAck {
                 let sackData = SecretAck(secret: sack).serialized()
                 data.append(encodeTag(fieldNumber: 41, wireType: 2))
@@ -211,7 +200,6 @@ public struct AndroidTvProtobuf {
                         msg.secretAck = sack.secret
                     }
                 default:
-                    // skip field
                     if wireType == 0 {
                         _ = decodeVarint(from: data, offset: &offset)
                     } else if wireType == 2 {
@@ -526,44 +514,27 @@ public struct AndroidTvProtobuf {
         return encodeVarint(val)
     }
 
-    // MARK: - Delimited Read/Write for Stream
-    public static func writeDelimited(message: OuterMessage, to stream: OutputStream) {
-        let payload = message.serialized()
-        let framed = encodeDelimited(payload: payload)
-        framed.withUnsafeBytes { ptr in
-            if let baseAddress = ptr.baseAddress {
-                stream.write(baseAddress.assumingMemoryBound(to: UInt8.self), maxLength: framed.count)
-            }
-        }
-    }
+    public final class AndroidTvFramingBuffer: @unchecked Sendable {
+        private var buffer = Data()
 
-    public static func readDelimited(from stream: InputStream) -> OuterMessage? {
-        var lenVarint: UInt64 = 0
-        var shift: UInt64 = 0
-        var byteBuffer = [UInt8(0)]
-        while stream.hasBytesAvailable {
-            let readCount = stream.read(&byteBuffer, maxLength: 1)
-            if readCount <= 0 { return nil }
-            let b = byteBuffer[0]
-            lenVarint |= UInt64(b & 0x7F) << shift
-            if (b & 0x80) == 0 {
-                break
-            }
-            shift += 7
-            if shift >= 64 { return nil }
-        }
-        if lenVarint == 0 { return nil }
+        public init() {}
 
-        var payloadBuffer = Data(count: Int(lenVarint))
-        var totalRead = 0
-        while totalRead < Int(lenVarint) && stream.hasBytesAvailable {
-            let count = payloadBuffer.withUnsafeMutableBytes { ptr in
-                stream.read(ptr.baseAddress!.advanced(by: totalRead).assumingMemoryBound(to: UInt8.self), maxLength: Int(lenVarint) - totalRead)
-            }
-            if count <= 0 { break }
-            totalRead += count
+        public func append(_ data: Data) {
+            buffer.append(data)
         }
-        if totalRead != Int(lenVarint) { return nil }
-        return OuterMessage.parse(from: payloadBuffer)
+
+        public func nextMessage() -> Data? {
+            var offset = 0
+            guard let len = AndroidTvProtobuf.decodeVarint(from: buffer, offset: &offset) else {
+                return nil
+            }
+            let totalNeeded = offset + Int(len)
+            guard buffer.count >= totalNeeded else {
+                return nil
+            }
+            let payload = Data(buffer[offset..<totalNeeded])
+            buffer.removeSubrange(0..<totalNeeded)
+            return payload
+        }
     }
 }

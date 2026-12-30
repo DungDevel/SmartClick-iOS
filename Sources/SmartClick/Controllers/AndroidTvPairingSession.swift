@@ -25,8 +25,9 @@ public class AndroidTvPairingSession: ObservableObject {
     private var serverPublicKeyExponent: Data?
     private var clientModulus: Data?
     private var clientExponent: Data?
+    private var pendingPin: String = ""
 
-    public func startPairing(ipAddress: String, pin: String) {
+    public func startPairing(ipAddress: String) {
         guard RokuUrlBuilder.isLocalIp(ipAddress) else {
             pairingState = .failed("Invalid local IP address")
             feedbackMessage = "Invalid local IP address"
@@ -55,14 +56,17 @@ public class AndroidTvPairingSession: ObservableObject {
             kSecReturnRef as String: true
         ]
         var item: CFTypeRef?
-        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let unwrapped = item, CFGetTypeID(unwrapped) == SecKeyGetTypeID() {
+        let keychainStatus = SecItemCopyMatching(query as CFDictionary, &item)
+        if keychainStatus == errSecSuccess, let unwrapped = item, CFGetTypeID(unwrapped) == SecKeyGetTypeID() {
             let privateKey = unwrapped as! SecKey
             if let pubKey = SecKeyCopyPublicKey(privateKey),
-               let pubData = SecKeyCopyExternalRepresentation(pubKey, nil) as Data? {
-                let (mod, exp) = parseRsaPublicKeyDER(pubData)
+               let pubData = SecKeyCopyExternalRepresentation(pubKey, nil) as Data?,
+               let (mod, exp) = AndroidTvPairingCrypto.parseRsaPKCS1PublicKey(pubData) {
                 self.clientModulus = mod
                 self.clientExponent = exp
             }
+        } else {
+            ConnectionLogStore.shared.addLog("AndroidTV: Keychain read error OSStatus \(keychainStatus)")
         }
 
         let tlsOptions = NWProtocolTLS.Options()
@@ -75,21 +79,20 @@ public class AndroidTvPairingSession: ObservableObject {
             }
             let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
             var error: CFError?
-            if SecTrustEvaluateWithError(secTrust, &error) {
-                if let cert = SecTrustGetCertificateAtIndex(secTrust, 0) {
-                    let certData = SecCertificateCopyData(cert) as Data
-                    let hash = self.sha256(certData)
-                    let hexHash = hash.map { String(format: "%02x", $0) }.joined()
+            _ = SecTrustEvaluateWithError(secTrust, &error)
+            if let cert = SecTrustGetCertificateAtIndex(secTrust, 0) {
+                let certData = SecCertificateCopyData(cert) as Data
+                let hash = self.sha256(certData)
+                let hexHash = hash.map { String(format: "%02x", $0) }.joined()
+                Task { @MainActor in
+                    self.serverCertSha256 = hexHash
+                }
+                if let pubKey = SecTrustCopyKey(secTrust),
+                   let pubData = SecKeyCopyExternalRepresentation(pubKey, nil) as Data?,
+                   let (mod, exp) = AndroidTvPairingCrypto.parseRsaPKCS1PublicKey(pubData) {
                     Task { @MainActor in
-                        self.serverCertSha256 = hexHash
-                    }
-                    if let pubKey = SecTrustCopyKey(secTrust),
-                       let pubData = SecKeyCopyExternalRepresentation(pubKey, nil) as Data? {
-                        let (mod, exp) = self.parseRsaPublicKeyDER(pubData)
-                        Task { @MainActor in
-                            self.serverPublicKeyModulus = mod
-                            self.serverPublicKeyExponent = exp
-                        }
+                        self.serverPublicKeyModulus = mod
+                        self.serverPublicKeyExponent = exp
                     }
                 }
             }
@@ -105,7 +108,7 @@ public class AndroidTvPairingSession: ObservableObject {
                 switch newState {
                 case .ready:
                     Task {
-                        await self.performHandshake(ipAddress: ipAddress, pin: pin)
+                        await self.performStep1(ipAddress: ipAddress)
                     }
                 case .failed(let error):
                     self.failPairing(error.localizedDescription)
@@ -120,6 +123,21 @@ public class AndroidTvPairingSession: ObservableObject {
         connection?.start(queue: .global())
     }
 
+    public func providePin(_ pin: String) {
+        let trimmed = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count == 6 else {
+            pairingState = .failed("Invalid PIN length")
+            feedbackMessage = "Invalid PIN length"
+            return
+        }
+        self.pendingPin = trimmed
+        pairingState = .pairing
+        feedbackMessage = "Sending secret..."
+        Task {
+            await performStep2(pin: trimmed)
+        }
+    }
+
     public func cancel() {
         connection?.cancel()
         connection = nil
@@ -128,16 +146,16 @@ public class AndroidTvPairingSession: ObservableObject {
         ConnectionLogStore.shared.addLog("AndroidTV: Pairing cancelled")
     }
 
-    private func performHandshake(ipAddress: String, pin: String) async {
+    private func performStep1(ipAddress: String) async {
         do {
             let req = AndroidTvProtobuf.OuterMessage(
                 protocolVersion: 2,
                 status: .ok,
                 pairingRequest: AndroidTvProtobuf.PairingRequest(serviceName: "atvremote", clientName: "SmartClick")
             )
-            try await sendAsync(req)
+            try await withTimeout(seconds: 10, operation: { try await self.sendAsync(req) })
 
-            guard let ack = try await receiveAsync(), ack.status == .ok, ack.pairingRequestAck != nil else {
+            guard let ack = try await withTimeout(seconds: 10, operation: { try await self.receiveAsync() }), ack.status == .ok, ack.pairingRequestAck != nil else {
                 failPairing("Invalid PairingRequestAck")
                 return
             }
@@ -150,9 +168,9 @@ public class AndroidTvPairingSession: ObservableObject {
                     preferredRole: 1
                 )
             )
-            try await sendAsync(options)
+            try await withTimeout(seconds: 10, operation: { try await self.sendAsync(options) })
 
-            guard let sOpt = try await receiveAsync(), sOpt.status == .ok, sOpt.options != nil else {
+            guard let sOpt = try await withTimeout(seconds: 10, operation: { try await self.receiveAsync() }), sOpt.status == .ok, sOpt.options != nil else {
                 failPairing("Invalid Options from server")
                 return
             }
@@ -165,26 +183,38 @@ public class AndroidTvPairingSession: ObservableObject {
                     clientRole: 1
                 )
             )
-            try await sendAsync(config)
+            try await withTimeout(seconds: 10, operation: { try await self.sendAsync(config) })
 
-            guard let cAck = try await receiveAsync(), cAck.status == .ok, cAck.configurationAck else {
+            guard let cAck = try await withTimeout(seconds: 10, operation: { try await self.receiveAsync() }), cAck.status == .ok, cAck.configurationAck else {
                 failPairing("Invalid ConfigurationAck")
                 return
             }
 
+            pairingState = .waitingForPin
+            feedbackMessage = "Enter 6-character PIN shown on TV"
+            ConnectionLogStore.shared.addLog("AndroidTV: ConfigurationAck received, waiting for PIN input")
+
+        } catch {
+            failPairing(error.localizedDescription)
+        }
+    }
+
+    private func performStep2(pin: String) async {
+        do {
             guard let cm = self.clientModulus, let ce = self.clientExponent,
                   let sm = self.serverPublicKeyModulus, let se = self.serverPublicKeyExponent else {
                 failPairing("Missing public keys")
                 return
             }
 
-            let secretBytes = AndroidTvPairingCrypto.generateSecret(
+            let inputBytes = AndroidTvPairingCrypto.generateSecretInput(
                 clientModulus: cm,
                 clientExponent: ce,
                 serverModulus: sm,
                 serverExponent: se,
                 pin: pin
             )
+            let secretBytes = Data(SHA256.hash(data: inputBytes))
 
             if !AndroidTvPairingCrypto.verifyPin(pin, secretHash: secretBytes) {
                 failPairing("Wrong PIN code")
@@ -197,9 +227,9 @@ public class AndroidTvPairingSession: ObservableObject {
                 status: .ok,
                 secret: secretBytes
             )
-            try await sendAsync(secretMsg)
+            try await withTimeout(seconds: 10, operation: { try await self.sendAsync(secretMsg) })
 
-            guard let sAck = try await receiveAsync(), sAck.status == .ok, sAck.secretAck != nil else {
+            guard let sAck = try await withTimeout(seconds: 10, operation: { try await self.receiveAsync() }), sAck.status == .ok, sAck.secretAck != nil else {
                 failPairing("SecretAck failed or invalid")
                 return
             }
@@ -207,9 +237,6 @@ public class AndroidTvPairingSession: ObservableObject {
             pairingState = .success
             feedbackMessage = "Pairing successful!"
             ConnectionLogStore.shared.addLog("AndroidTV: Pairing successful")
-            if let certHash = self.serverCertSha256 {
-                UserDefaults.standard.set(certHash, forKey: "android_tv_cert_sha256_\(ipAddress)")
-            }
 
         } catch {
             failPairing(error.localizedDescription)
@@ -219,8 +246,9 @@ public class AndroidTvPairingSession: ObservableObject {
     private func sendAsync(_ message: AndroidTvProtobuf.OuterMessage) async throws {
         let data = message.serialized()
         let framed = AndroidTvProtobuf.encodeDelimited(payload: data)
+        let conn = self.connection
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            connection?.send(content: framed, completion: .contentProcessed({ error in
+            conn?.send(content: framed, completion: .contentProcessed({ error in
                 if let error = error {
                     continuation.resume(throwing: error)
                 } else {
@@ -231,30 +259,44 @@ public class AndroidTvPairingSession: ObservableObject {
     }
 
     private func receiveAsync() async throws -> AndroidTvProtobuf.OuterMessage? {
+        let conn = self.connection
+        let framingBuffer = AndroidTvProtobuf.AndroidTvFramingBuffer()
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<AndroidTvProtobuf.OuterMessage?, Error>) in
-            connection?.receive(minimumIncompleteLength: 1, maximumLength: 4096) { content, _, _, error in
-                if let error = error {
-                    continuation.resume(throwing: error)
-                    return
+            func readChunk() {
+                conn?.receive(minimumIncompleteLength: 1, maximumLength: 4096) { content, _, _, error in
+                    if let error = error {
+                        continuation.resume(throwing: error)
+                        return
+                    }
+                    guard let data = content, !data.isEmpty else {
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    framingBuffer.append(data)
+                    if let payload = framingBuffer.nextMessage() {
+                        let msg = AndroidTvProtobuf.OuterMessage.parse(from: payload)
+                        continuation.resume(returning: msg)
+                    } else {
+                        readChunk()
+                    }
                 }
-                guard let data = content else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                var offset = 0
-                guard let len = AndroidTvProtobuf.decodeVarint(from: data, offset: &offset) else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                let end = offset + Int(len)
-                guard end <= data.count else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                let payloadData = data[offset..<end]
-                let msg = AndroidTvProtobuf.OuterMessage.parse(from: Data(payloadData))
-                continuation.resume(returning: msg)
             }
+            readChunk()
+        }
+    }
+
+    private func withTimeout<T: Sendable>(seconds: TimeInterval, operation: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask {
+                try await operation()
+            }
+            group.addTask {
+                try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                throw NSError(domain: "AndroidTvPairing", code: -1, userInfo: [NSLocalizedDescriptionKey: "Timeout"])
+            }
+            let result = try await group.next()!
+            group.cancelAll()
+            return result
         }
     }
 
@@ -262,40 +304,8 @@ public class AndroidTvPairingSession: ObservableObject {
         pairingState = .failed(reason)
         feedbackMessage = reason
         ConnectionLogStore.shared.addLog("AndroidTV: Failed - \(reason)")
-    }
-
-    private func parseRsaPublicKeyDER(_ der: Data) -> (modulus: Data, exponent: Data) {
-        var integers: [Data] = []
-        var offset = 0
-        while offset < der.count {
-            let tag = der[offset]
-            offset += 1
-            guard offset < der.count else { break }
-            var length = Int(der[offset])
-            offset += 1
-            if (length & 0x80) != 0 {
-                let byteCount = length & 0x7F
-                var len: Int = 0
-                for _ in 0..<byteCount {
-                    guard offset < der.count else { break }
-                    len = (len << 8) + Int(der[offset])
-                    offset += 1
-                }
-                length = len
-            }
-            guard offset + length <= der.count else { break }
-            let content = der[offset..<offset+length]
-            offset += length
-            if tag == 0x02 {
-                integers.append(Data(content))
-            }
-        }
-        if integers.count >= 2 {
-            let mod = AndroidTvPairingCrypto.unsignedBytes(integers[0])
-            let exp = AndroidTvPairingCrypto.unsignedBytes(integers[1])
-            return (mod, exp)
-        }
-        return (der, Data([0x01, 0x00, 0x01]))
+        connection?.cancel()
+        connection = nil
     }
 
     private func sha256(_ data: Data) -> Data {

@@ -18,13 +18,29 @@ struct AndroidTvPairingView: View {
 
                 TextField(localization.localized("manual_ip_hint"), text: $ipAddress)
                     .keyboardType(.numbersAndPunctuation)
+                    .disabled(session.pairingState != .idle && session.pairingState != .failed(""))
 
-                TextField(localization.localized("enter_pin_prompt"), text: $pinCode)
-                    .keyboardType(.asciiCapable)
+                if session.pairingState == .waitingForPin || session.pairingState == .pairing {
+                    TextField(localization.localized("enter_pin_prompt"), text: $pinCode)
+                        .keyboardType(.asciiCapable)
+                }
             }
 
             Section {
                 if case .connecting = session.pairingState {
+                    HStack {
+                        ProgressView()
+                        Text(session.feedbackMessage)
+                            .foregroundColor(.secondary)
+                    }
+                } else if case .waitingForPin = session.pairingState {
+                    HStack {
+                        Image(systemName: "key.fill")
+                            .foregroundColor(.orange)
+                        Text(session.feedbackMessage)
+                            .foregroundColor(.orange)
+                    }
+                } else if case .pairing = session.pairingState {
                     HStack {
                         ProgressView()
                         Text(session.feedbackMessage)
@@ -46,16 +62,25 @@ struct AndroidTvPairingView: View {
                     }
                 }
 
-                Button(localization.localized("pair_button")) {
-                    let trimmedIp = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let trimmedPin = pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmedIp.isEmpty, trimmedPin.count == 6 else { return }
-                    session.startPairing(ipAddress: trimmedIp, pin: trimmedPin)
+                if session.pairingState == .idle || session.pairingState == .failed("") {
+                    Button(localization.localized("pair_button")) {
+                        let trimmedIp = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !trimmedIp.isEmpty else { return }
+                        session.startPairing(ipAddress: trimmedIp)
+                    }
+                    .buttonStyle(.borderedProminent)
+                } else if session.pairingState == .waitingForPin {
+                    Button(localization.localized("ok_btn")) {
+                        let trimmedPin = pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard trimmedPin.count == 6 else { return }
+                        session.providePin(trimmedPin)
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.borderedProminent)
 
                 Button(localization.localized("cancel")) {
                     session.cancel()
+                    pinCode = ""
                 }
                 .foregroundColor(.secondary)
             }
