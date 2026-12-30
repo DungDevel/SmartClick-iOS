@@ -10,6 +10,7 @@ struct RemoteView<T: ITvController>: View {
     @State private var typedText: String = ""
     @State private var showVoiceSearch: Bool = false
     @State private var showPowerConfirm: Bool = false
+    @State private var showUnsupported: Bool = false
     @State private var isSwitchingChannel: Bool = false
     @ObservedObject private var channelStore = TvChannelStore.shared
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
@@ -339,9 +340,12 @@ struct RemoteView<T: ITvController>: View {
                 )
             }
             HStack(spacing: 12) {
-                utilityButton(icon: "trash", title: localization.localized("delete")) { send(.delete) }
-                utilityButton(icon: "camera", title: localization.localized("shot")) { send(.screenshot) }
-                utilityButton(icon: "slider.horizontal.3", title: localization.localized("config")) { send(.config) }
+                utilityButton(icon: "trash", title: localization.localized("delete")) { showUnsupported = true }
+                utilityButton(icon: "camera", title: localization.localized("shot")) { showUnsupported = true }
+                utilityButton(icon: "slider.horizontal.3", title: localization.localized("config")) { showUnsupported = true }
+            }
+            .alert(isPresented: $showUnsupported) {
+                Alert(title: Text(localization.localized("not_supported")))
             }
 
             Button(action: { showVoiceSearch = true }) {
