@@ -27,7 +27,7 @@ struct VizioPairingView: View {
                     .keyboardType(.numbersAndPunctuation)
                     .disabled(!canStart)
 
-                if canStart {
+                if session.pairingState == .waitingForPin || session.pairingState == .pairing {
                     TextField(localization.localized("enter_pin_prompt"), text: $pinCode)
                         .keyboardType(.asciiCapable)
                 }
@@ -69,7 +69,7 @@ struct VizioPairingView: View {
                     }
                 }
 
-                if session.pairingState == .idle || session.pairingState == .failed("") {
+                if canStart {
                     Button(localization.localized("pair_button")) {
                         let trimmedIp = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !trimmedIp.isEmpty else { return }
