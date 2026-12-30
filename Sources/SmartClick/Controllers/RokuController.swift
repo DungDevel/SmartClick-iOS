@@ -78,8 +78,10 @@ public class RokuController: ObservableObject, ITvController {
             for char in str {
                 let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
                 let encoded = String(char).addingPercentEncoding(withAllowedCharacters: safe) ?? ""
-                await sendKey("Lit_\(encoded)")
+                await sendKeySilent("Lit_\(encoded)")
             }
+            feedbackMessage = "Sent text"
+            ConnectionLogStore.shared.addLog("RokuTV: Sent text input")
             return
         default:
             break
@@ -111,6 +113,14 @@ public class RokuController: ObservableObject, ITvController {
         } catch {
             feedbackMessage = "Failed to send command"
         }
+    }
+
+    private func sendKeySilent(_ key: String) async {
+        guard let url = RokuUrlBuilder.keypressUrl(ip: currentIp, key: key) else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 3.0
+        _ = try? await URLSession.shared.data(for: request)
     }
 
     public func fetchInstalledApps() async {

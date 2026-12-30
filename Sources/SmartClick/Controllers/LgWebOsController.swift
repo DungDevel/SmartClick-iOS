@@ -172,8 +172,8 @@ public class LgWebOsController: ObservableObject, ITvController {
             commandIdCounter += 1
             guard let jsonString = LgMessageBuilder.buildInsertTextRequest(text: str, id: reqId) else { return }
             try? await webSocketTask?.send(.string(jsonString))
-            ConnectionLogStore.shared.addLog("LGTV: Sent text \(str)")
-            feedbackMessage = "Sent text: \(str)"
+            ConnectionLogStore.shared.addLog("LGTV: Sent text input")
+            feedbackMessage = "Sent text"
             return
         case .backspace:
             let payload = LgMessageBuilder.buildPointerButtonPayload(name: "BACKSPACE")
