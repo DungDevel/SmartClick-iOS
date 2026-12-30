@@ -9,6 +9,7 @@ struct RemoteView<T: ITvController>: View {
     @State private var ipInput: String = ""
     @State private var typedText: String = ""
     @State private var showVoiceSearch: Bool = false
+    @State private var showPowerConfirm: Bool = false
     @AppStorage("isHapticEnabled") private var isHapticEnabled: Bool = true
 
     var body: some View {
@@ -321,6 +322,18 @@ struct RemoteView<T: ITvController>: View {
 
     private var utilityButtonsGrid: some View {
         VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                utilityButton(icon: "power", title: localization.localized("power")) { showPowerConfirm = true }
+                utilityButton(icon: "speaker.slash.fill", title: localization.localized("mute")) { send(.mute) }
+            }
+            .alert(isPresented: $showPowerConfirm) {
+                Alert(
+                    title: Text(localization.localized("power")),
+                    message: Text(localization.localized("power_off_confirm")),
+                    primaryButton: .destructive(Text(localization.localized("power"))) { send(.power) },
+                    secondaryButton: .cancel(Text(localization.localized("cancel")))
+                )
+            }
             HStack(spacing: 12) {
                 utilityButton(icon: "trash", title: localization.localized("delete")) { send(.delete) }
                 utilityButton(icon: "camera", title: localization.localized("shot")) { send(.screenshot) }
