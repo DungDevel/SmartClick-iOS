@@ -21,6 +21,7 @@ public enum VoiceIntent: Equatable, Sendable {
     case openApp(String)
     case openAppAndSearch(app: String, query: String)
     case search(String)
+    case openChannel(String)
     case unknown(String)
 }
 
@@ -128,10 +129,10 @@ public struct IntentParser {
             if normalized.contains("trang chu") || normalized.contains("man hinh chinh") || normalized.contains("home") {
                 return .home
             }
-            if normalized.contains("kenh len") || normalized.contains("tang kenh") {
+            if normalized.contains("kenh len") || normalized.contains("tang kenh") || normalized.contains("kenh tiep theo") {
                 return .channelUp
             }
-            if normalized.contains("kenh xuong") || normalized.contains("giam kenh") {
+            if normalized.contains("kenh xuong") || normalized.contains("giam kenh") || normalized.contains("kenh truoc") {
                 return .channelDown
             }
         } else {
@@ -166,6 +167,55 @@ public struct IntentParser {
                 if words.contains(where: { $0 == normKeyword }) || normalized.contains(normKeyword) {
                     return .openApp(app.appId.replacingOccurrences(of: "app:", with: ""))
                 }
+            }
+        }
+
+        // 5. Check Channels
+        let lowerText = lower
+        if !lowerText.contains("tiếp theo") && !lowerText.contains("trước") && !lowerText.contains("lên") && !lowerText.contains("xuống") && !lowerText.contains("next") && !lowerText.contains("previous") && !lowerText.contains("up") && !lowerText.contains("down") {
+            var channelQuery: String? = nil
+            if language == "vi" {
+                let prefixes = ["mở kênh số ", "chuyển kênh số ", "xem kênh số ", "mở kênh ", "chuyển kênh ", "xem kênh ", "kênh số ", "kênh "]
+                for p in prefixes {
+                    if lowerText.hasPrefix(p) {
+                        channelQuery = String(trimmedText.dropFirst(p.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                        break
+                    }
+                }
+                if channelQuery == nil {
+                    for p in prefixes {
+                        if let range = lowerText.range(of: p) {
+                            let sub = String(trimmedText[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !sub.isEmpty {
+                                channelQuery = sub
+                                break
+                            }
+                        }
+                    }
+                }
+            } else {
+                let prefixes = ["open channel number ", "switch to channel number ", "view channel number ", "open channel ", "switch to channel ", "view channel ", "channel number ", "channel "]
+                for p in prefixes {
+                    if lowerText.hasPrefix(p) {
+                        channelQuery = String(trimmedText.dropFirst(p.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                        break
+                    }
+                }
+                if channelQuery == nil {
+                    for p in prefixes {
+                        if let range = lowerText.range(of: p) {
+                            let sub = String(trimmedText[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !sub.isEmpty {
+                                channelQuery = sub
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let q = channelQuery, !q.isEmpty {
+                return .openChannel(q)
             }
         }
 

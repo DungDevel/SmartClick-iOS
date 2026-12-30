@@ -48,7 +48,7 @@ final class IntentParserTests: XCTestCase {
     func testParseAllMultiCommands() {
         let r1 = IntentParser.parseAll("Mở kênh VTV2 và tăng âm lượng lên 7 lần", language: "vi")
         XCTAssertEqual(r1, [
-            ParsedIntent(intent: .unknown("Mở kênh VTV2"), count: 1),
+            ParsedIntent(intent: .openChannel("VTV2"), count: 1),
             ParsedIntent(intent: .volumeUp, count: 7)
         ])
 
@@ -101,6 +101,14 @@ final class IntentParserTests: XCTestCase {
         // Power off, input change etc. not supported by iOS VoiceIntent -> return .unknown
         XCTAssertEqual(IntentParser.parse("tắt tivi", language: "vi"), .unknown("tắt tivi"))
         XCTAssertEqual(IntentParser.parse("switch input source", language: "en"), .unknown("switch input source"))
+    }
+
+    func testChannelIntents() {
+        XCTAssertEqual(IntentParser.parse("mở kênh VTV2", language: "vi"), .openChannel("VTV2"))
+        XCTAssertEqual(IntentParser.parse("mở kênh số 12", language: "vi"), .openChannel("12"))
+        XCTAssertEqual(IntentParser.parse("đừng mở kênh VTV2", language: "vi"), .unknown("đừng mở kênh VTV2"))
+        XCTAssertEqual(IntentParser.parse("kênh tiếp theo", language: "vi"), .channelUp)
+        XCTAssertEqual(IntentParser.parse("open channel VTV2", language: "en"), .openChannel("VTV2"))
     }
 }
 // Note on omitted Android test cases: Power off, input switching, and device settings are omitted because iOS VoiceIntent enum does not currently support power/input control commands; they correctly return .unknown without guessing.

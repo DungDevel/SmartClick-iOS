@@ -15,7 +15,7 @@ struct ConnectionLogsView: View {
                         let machine = deviceModelCode
                         let iosVersion = UIDevice.current.systemVersion
                         let brand = tvProtocol
-                        let header = "Ban: ban-test-9, \(machine), iOS \(iosVersion), \(brand)"
+                        let header = "Ban: ban-test-10, \(machine), iOS \(iosVersion), \(brand)"
                         let logText = logs.map { "[\(formatDate($0.timestamp))] \($0.message)" }.joined(separator: "\n")
                         let fullText = "\(header)\n\(logText)"
                         UIPasteboard.general.string = fullText

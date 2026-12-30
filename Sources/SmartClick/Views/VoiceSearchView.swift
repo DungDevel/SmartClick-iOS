@@ -519,6 +519,38 @@ public struct VoiceSearchView<T: ITvController>: View {
             case .search(let query):
                 pendingQueryToType = query
                 status = "…"
+            case .openChannel(let channelQuery):
+                if let channelNum = TvChannelStore.shared.findChannel(byName: channelQuery) {
+                    let digitsStr = String(channelNum)
+                    for char in digitsStr {
+                        if Task.isCancelled { return }
+                        guard case .connected = controller.connectionState else {
+                            connectionLost = true
+                            break
+                        }
+                        if let digit = Int(String(char)) {
+                            await controller.sendCommand(.numpad(digit))
+                            try? await Task.sleep(nanoseconds: 300_000_000)
+                        }
+                    }
+                    if !connectionLost && !Task.isCancelled {
+                        guard case .connected = controller.connectionState else {
+                            connectionLost = true
+                            break
+                        }
+                        await controller.sendCommand(.ok)
+                        try? await Task.sleep(nanoseconds: 300_000_000)
+                    }
+                    if connectionLost {
+                        status = localization.localized("cmd_status_failed")
+                    } else {
+                        status = localization.localized("cmd_status_sent")
+                        ConnectionLogStore.shared.addLog("Voice: Channel \(channelQuery) -> number \(channelNum)")
+                    }
+                } else {
+                    status = localization.localized("channel_not_configured")
+                    ConnectionLogStore.shared.addLog("Voice: Channel '\(channelQuery)' not configured")
+                }
             case .unknown:
                 status = localization.localized("cmd_status_unsupported")
             }
@@ -573,6 +605,8 @@ public struct VoiceSearchView<T: ITvController>: View {
             return localization.localized("cmd_desc_open_app_search", app, q)
         case .search(let q):
             return localization.localized("cmd_desc_search", q)
+        case .openChannel(let q):
+            return localization.localized("cmd_desc_open_channel", q)
         case .unknown(let t):
             return localization.localized("cmd_desc_command", t)
         }

@@ -476,5 +476,13 @@
   "mode_sign_in": "Sign In",
   "mode_sign_up": "Sign Up",
   "mode_forgot_password": "Forgot Password?",
-  "send_reset_link": "Send Reset Link"
+  "send_reset_link": "Send Reset Link",
+  "my_tv_channels": "My TV Channels",
+  "add_channel": "Add Channel",
+  "channel_name": "Channel Name",
+  "channel_number": "Channel Number",
+  "no_saved_channels": "No saved channels yet.",
+  "invalid_channel_input": "Invalid channel name or number.",
+  "channel_not_configured": "Channel not configured",
+  "cmd_desc_open_channel": "Open Channel: %@"
 }

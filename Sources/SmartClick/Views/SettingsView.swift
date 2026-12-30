@@ -104,6 +104,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(header: Text(localization.localized("my_tv_channels"))) {
+                    NavigationLink(destination: TvChannelsView()) {
+                        Label(localization.localized("my_tv_channels"), systemImage: "tv")
+                    }
+                }
+
                 Section(header: Text(localization.localized("connection_logs"))) {
                     NavigationLink(destination: ConnectionLogsView()) {
                         Label(localization.localized("connection_logs"), systemImage: "list.bullet.rectangle")

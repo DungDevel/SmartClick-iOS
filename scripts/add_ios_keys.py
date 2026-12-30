@@ -64,7 +64,15 @@ EXTRA_EN = {
     "cancel": "Cancel",
     "feedback": "Feedback",
     "add_tv": "Add TV",
-    "no_saved_tv": "No saved TVs. Tap + to add one."
+    "no_saved_tv": "No saved TVs. Tap + to add one.",
+    "my_tv_channels": "My TV Channels",
+    "add_channel": "Add Channel",
+    "channel_name": "Channel Name",
+    "channel_number": "Channel Number",
+    "no_saved_channels": "No saved channels yet.",
+    "invalid_channel_input": "Invalid channel name or number.",
+    "channel_not_configured": "Channel not configured",
+    "cmd_desc_open_channel": "Open Channel: %@"
 }
 
 EXTRA_VI = {
@@ -128,7 +136,15 @@ EXTRA_VI = {
     "cancel": "Hủy",
     "feedback": "Phản hồi",
     "add_tv": "Thêm TV",
-    "no_saved_tv": "Chưa có TV nào được lưu. Nhấn + để thêm."
+    "no_saved_tv": "Chưa có TV nào được lưu. Nhấn + để thêm.",
+    "my_tv_channels": "Kênh TV của tôi",
+    "add_channel": "Thêm kênh",
+    "channel_name": "Tên kênh",
+    "channel_number": "Số kênh",
+    "no_saved_channels": "Chưa có kênh nào.",
+    "invalid_channel_input": "Tên kênh rỗng hoặc số không hợp lệ.",
+    "channel_not_configured": "chưa khai số kênh",
+    "cmd_desc_open_channel": "Mở kênh: %@"
 }
 
 LANG_CODES = ["en", "vi", "ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt_BR", "ru", "th", "tr", "zh_CN"]

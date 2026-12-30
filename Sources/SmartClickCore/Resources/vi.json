@@ -476,5 +476,13 @@
   "mode_sign_in": "Đăng nhập",
   "mode_sign_up": "Đăng ký",
   "mode_forgot_password": "Quên mật khẩu?",
-  "send_reset_link": "Gửi liên kết đặt lại"
+  "send_reset_link": "Gửi liên kết đặt lại",
+  "my_tv_channels": "Kênh TV của tôi",
+  "add_channel": "Thêm kênh",
+  "channel_name": "Tên kênh",
+  "channel_number": "Số kênh",
+  "no_saved_channels": "Chưa có kênh nào.",
+  "invalid_channel_input": "Tên kênh rỗng hoặc số không hợp lệ.",
+  "channel_not_configured": "chưa khai số kênh",
+  "cmd_desc_open_channel": "Mở kênh: %@"
 }
