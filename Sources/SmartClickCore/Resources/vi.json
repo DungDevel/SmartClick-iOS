@@ -489,5 +489,8 @@
   "psk_hint": "Pre-Shared Key (PSK)",
   "cmd_desc_back": "Quay lại",
   "invalid_local_ip": "Địa chỉ IP mạng nội bộ không hợp lệ",
-  "tv_name_hint": "Tên TV"
+  "tv_name_hint": "Tên TV",
+  "billing_test_upgraded": "Upgraded to Premium (test mode)",
+  "voice_sheet_quote": "“%@”",
+  "pro_badge": "PRO"
 }

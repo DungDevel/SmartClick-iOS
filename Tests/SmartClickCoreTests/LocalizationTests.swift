@@ -56,4 +56,33 @@ final class LocalizationTests: XCTestCase {
             XCTAssertNotNil(enDict[key], "en.json is missing key found in source code: \(key)")
         }
     }
+
+    func testAllLanguagesHaveAllKeysAndPlaceholderCounts() {
+        let langs = ["en", "vi", "ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt_BR", "ru", "th", "tr", "zh_CN"]
+        guard let enUrl = Bundle.module.url(forResource: "en", withExtension: "json"),
+              let enData = try? Data(contentsOf: enUrl),
+              let enDict = try? JSONSerialization.jsonObject(with: enData) as? [String: String] else {
+            XCTFail("Could not load en.json")
+            return
+        }
+
+        for lang in langs {
+            guard let url = Bundle.module.url(forResource: lang, withExtension: "json"),
+                  let data = try? Data(contentsOf: url),
+                  let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
+                XCTFail("Could not load \(lang).json")
+                continue
+            }
+
+            for (key, enVal) in enDict {
+                guard let langVal = dict[key] else {
+                    XCTFail("\(lang).json is missing key: \(key)")
+                    continue
+                }
+                let enPercentCount = enVal.components(separatedBy: "%@").count - 1
+                let langPercentCount = langVal.components(separatedBy: "%@").count - 1
+                XCTAssertEqual(enPercentCount, langPercentCount, "Placeholder count mismatch for key '\(key)' in \(lang).json (expected \(enPercentCount), got \(langPercentCount))")
+            }
+        }
+    }
 }
