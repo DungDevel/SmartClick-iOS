@@ -532,7 +532,7 @@ struct RepeatPressButton<Label: View>: View {
                     var count = 0
                     while count < 30 {
                         if Task.isCancelled || !isConnected() { break }
-                        await action(command)
+                        await Task { await action(command) }.value
                         count += 1
                         if count >= 30 { break }
                         try? await Task.sleep(nanoseconds: 250_000_000)
