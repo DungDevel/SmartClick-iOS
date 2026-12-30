@@ -4,10 +4,11 @@ import XCTest
 final class LocalMediaServerTests: XCTestCase {
     func testServerStartAndStop() {
         let server = LocalMediaServer.shared
-        let url = server.startServer(filePath: "/dummy/path.mp4", port: 8089)
+        server.stopServer()
+        let url = server.startServer(filePath: "/dummy/path.mp4", port: 8080)
         XCTAssertNotNil(url)
         XCTAssertTrue(url!.contains("/cast/"))
-        XCTAssertTrue(url!.contains("8089"))
+        XCTAssertTrue(url!.contains("8080"))
         XCTAssertTrue(server.isRunning)
 
         let activeUrl = server.getActiveMediaUrl()
