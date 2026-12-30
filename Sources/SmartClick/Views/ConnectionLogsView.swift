@@ -5,14 +5,20 @@ import SmartClickCore
 struct ConnectionLogsView: View {
     @ObservedObject var localization = LocalizationManager.shared
     @State private var logs: [ConnectionLogEntry] = ConnectionLogStore.shared.getLogs()
+    @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
 
     var body: some View {
         List {
             Section {
                 HStack(spacing: 20) {
                     Button(action: {
-                        let text = logs.map { "[\(formatDate($0.timestamp))] \($0.message)" }.joined(separator: "\n")
-                        UIPasteboard.general.string = text
+                        let machine = deviceModelCode
+                        let iosVersion = UIDevice.current.systemVersion
+                        let brand = tvProtocol
+                        let header = "Ban: ban-test-9, \(machine), iOS \(iosVersion), \(brand)"
+                        let logText = logs.map { "[\(formatDate($0.timestamp))] \($0.message)" }.joined(separator: "\n")
+                        let fullText = "\(header)\n\(logText)"
+                        UIPasteboard.general.string = fullText
                     }) {
                         Label(localization.localized("copy_logs"), systemImage: "doc.on.doc")
                     }
@@ -51,6 +57,17 @@ struct ConnectionLogsView: View {
         .onAppear {
             logs = ConnectionLogStore.shared.getLogs()
         }
+    }
+
+    private var deviceModelCode: String {
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let identifier = withUnsafePointer(to: &systemInfo.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 256) {
+                String(cString: $0)
+            }
+        }
+        return identifier.isEmpty ? "iPhone15,2" : identifier
     }
 
     private func formatDate(_ date: Date) -> String {

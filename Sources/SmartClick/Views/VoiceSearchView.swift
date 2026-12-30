@@ -254,6 +254,8 @@ public struct VoiceSearchView<T: ITvController>: View {
         session.onSendCommand = { intent in
             commandTask = Task { @MainActor in
                 let parsedIntents = IntentParser.parseAll(recognizedText, language: localization.currentLanguage.rawValue)
+                let intentSummary = parsedIntents.map { "\($0.intent) (x\($0.count))" }.joined(separator: ", ")
+                ConnectionLogStore.shared.addLog("Voice: Parsed intents: \(intentSummary)")
                 await executeParsedIntents(parsedIntents)
             }
         }
@@ -280,6 +282,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             Task { @MainActor in
                 guard authStatus == .authorized else {
                     permissionDenied = true
+                    ConnectionLogStore.shared.addLog("Voice: Permission denied: speech recognition")
                     return
                 }
 
@@ -295,6 +298,7 @@ public struct VoiceSearchView<T: ITvController>: View {
                     Task { @MainActor in
                         guard granted else {
                             permissionDenied = true
+                            ConnectionLogStore.shared.addLog("Voice: Permission denied: microphone")
                             return
                         }
                         startListening()
@@ -319,6 +323,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
         } catch {
             print("Audio session setup error: \(error)")
+            ConnectionLogStore.shared.addLog("Voice: Audio session error: \(error.localizedDescription)")
         }
 
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
@@ -336,13 +341,16 @@ public struct VoiceSearchView<T: ITvController>: View {
                     isFinal = result.isFinal
                     if isFinal {
                         session.didReceiveFinalResult(transcribed)
+                        ConnectionLogStore.shared.addLog("Voice: Recognized: \(transcribed)")
                     } else {
                         session.didReceivePartialResult(transcribed)
                     }
                 }
             }
 
-            if error != nil {
+            if let error = error {
+                print("Recognition task error: \(error)")
+                ConnectionLogStore.shared.addLog("Voice: Recognition task error: \(error.localizedDescription)")
                 stopRecording()
             }
         }
@@ -357,6 +365,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             try audioEngine.start()
         } catch {
             print("Audio engine start error: \(error)")
+            ConnectionLogStore.shared.addLog("Voice: Audio engine error: \(error.localizedDescription)")
         }
     }
 
@@ -385,23 +394,26 @@ public struct VoiceSearchView<T: ITvController>: View {
 
         for item in parsedIntents {
             if Task.isCancelled { return }
+            let desc = description(for: item.intent, count: item.count)
             guard case .connected = controller.connectionState else {
                 connectionLost = true
-                let desc = description(for: item.intent, count: item.count)
-                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_failed")))
+                let status = localization.localized("cmd_status_failed")
+                results.append(CommandResultItem(description: desc, status: status))
+                ConnectionLogStore.shared.addLog("Voice: Command '\(desc)' result: \(status)")
                 continue
             }
 
             if connectionLost {
-                let desc = description(for: item.intent, count: item.count)
-                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_failed")))
+                let status = localization.localized("cmd_status_failed")
+                results.append(CommandResultItem(description: desc, status: status))
+                ConnectionLogStore.shared.addLog("Voice: Command '\(desc)' result: \(status)")
                 continue
             }
 
-            let desc = description(for: item.intent, count: item.count)
-
             guard TvCapabilityChecker.supports(protocolType: proto, intent: item.intent) else {
-                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_unsupported")))
+                let status = localization.localized("cmd_status_unsupported")
+                results.append(CommandResultItem(description: desc, status: status))
+                ConnectionLogStore.shared.addLog("Voice: Command '\(desc)' result: \(status)")
                 continue
             }
 
@@ -519,6 +531,7 @@ public struct VoiceSearchView<T: ITvController>: View {
             }
 
             results.append(CommandResultItem(description: desc, status: status))
+            ConnectionLogStore.shared.addLog("Voice: Command '\(desc)' result: \(status)")
             commandResults = results
             try? await Task.sleep(nanoseconds: 300_000_000)
         }
@@ -527,7 +540,9 @@ public struct VoiceSearchView<T: ITvController>: View {
             for j in results.count..<parsedIntents.count {
                 let item = parsedIntents[j]
                 let desc = description(for: item.intent, count: item.count)
-                results.append(CommandResultItem(description: desc, status: localization.localized("cmd_status_failed")))
+                let status = localization.localized("cmd_status_failed")
+                results.append(CommandResultItem(description: desc, status: status))
+                ConnectionLogStore.shared.addLog("Voice: Command '\(desc)' result: \(status)")
             }
             commandResults = results
         }
