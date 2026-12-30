@@ -185,6 +185,13 @@ struct RemoteView<T: ITvController>: View {
         .padding(.top, 8)
     }
 
+    private var isConnectedState: Bool {
+        switch controller.connectionState {
+        case .connected: return true
+        default: return false
+        }
+    }
+
     private var dpadContent: some View {
         VStack(spacing: 20) {
             ZStack {
@@ -192,28 +199,28 @@ struct RemoteView<T: ITvController>: View {
                     .fill(Color.secondary.opacity(0.1))
                     .frame(width: 220, height: 220)
 
-                Button(action: { send(.dPadUp) }) {
+                RepeatPressButton(command: .dPadUp, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
                     Image(systemName: "chevron.up")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 110, y: 35)
 
-                Button(action: { send(.dPadDown) }) {
+                RepeatPressButton(command: .dPadDown, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
                     Image(systemName: "chevron.down")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 110, y: 185)
 
-                Button(action: { send(.dPadLeft) }) {
+                RepeatPressButton(command: .dPadLeft, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
                     Image(systemName: "chevron.left")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
                 }
                 .position(x: 35, y: 110)
 
-                Button(action: { send(.dPadRight) }) {
+                RepeatPressButton(command: .dPadRight, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in send(cmd) }) {
                     Image(systemName: "chevron.right")
                         .font(.title2.bold())
                         .frame(width: 60, height: 60)
@@ -241,15 +248,15 @@ struct RemoteView<T: ITvController>: View {
 
             HStack(spacing: 40) {
                 VStack(spacing: 12) {
-                    remoteButton(icon: "speaker.plus.fill", title: "+") { send(.volumeUp) }
+                    repeatRemoteButton(icon: "speaker.plus.fill", title: "+", command: .volumeUp)
                     Text(localization.localized("vol")).font(.caption2).foregroundColor(.secondary)
-                    remoteButton(icon: "speaker.minus.fill", title: "-") { send(.volumeDown) }
+                    repeatRemoteButton(icon: "speaker.minus.fill", title: "-", command: .volumeDown)
                 }
 
                 VStack(spacing: 12) {
-                    remoteButton(icon: "chevron.up.chevron.down", title: "±") { send(.channelUp) }
+                    repeatRemoteButton(icon: "chevron.up.chevron.down", title: "±", command: .channelUp)
                     Text(localization.localized("ch")).font(.caption2).foregroundColor(.secondary)
-                    remoteButton(icon: "chevron.down.chevron.up", title: "∓") { send(.channelDown) }
+                    repeatRemoteButton(icon: "chevron.down.chevron.up", title: "∓", command: .channelDown)
                 }
             }
         }
@@ -285,10 +292,26 @@ struct RemoteView<T: ITvController>: View {
                     }
             )
 
-            HStack(spacing: 20) {
+            HStack(spacing: 12) {
+                Button(action: { send(.back) }) {
+                    Label(localization.localized("back"), systemImage: "arrow.uturn.backward")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.secondary.opacity(0.15))
+                        .cornerRadius(12)
+                }
                 Button(action: { send(.ok) }) {
                     Text(localization.localized("ok_btn"))
                         .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.secondary.opacity(0.15))
+                        .cornerRadius(12)
+                }
+                Button(action: { send(.home) }) {
+                    Label(localization.localized("btn_home"), systemImage: "house.fill")
+                        .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(Color.secondary.opacity(0.15))
@@ -429,6 +452,23 @@ struct RemoteView<T: ITvController>: View {
         }
     }
 
+    @ViewBuilder
+    private func repeatRemoteButton(icon: String, title: String, command: RemoteCommand) -> some View {
+        RepeatPressButton(command: command, isConnected: isConnectedState, isHapticEnabled: isHapticEnabled, action: { cmd in
+            send(cmd)
+        }) {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 20))
+                Text(title)
+                    .font(.caption2)
+            }
+            .frame(width: 70, height: 60)
+            .background(Color.secondary.opacity(0.15))
+            .cornerRadius(12)
+        }
+    }
+
     private func utilityButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
@@ -442,6 +482,73 @@ struct RemoteView<T: ITvController>: View {
             .background(Color.secondary.opacity(0.12))
             .cornerRadius(10)
         }
+    }
+}
+
+struct RepeatPressButton<Label: View>: View {
+    let command: RemoteCommand
+    let isConnected: Bool
+    let isHapticEnabled: Bool
+    let action: (RemoteCommand) -> Void
+    let label: () -> Label
+
+    @StateObject private var repeater = RepeaterWrapper()
+
+    init(command: RemoteCommand, isConnected: Bool, isHapticEnabled: Bool, action: @escaping (RemoteCommand) -> Void, @ViewBuilder label: @escaping () -> Label) {
+        self.command = command
+        self.isConnected = isConnected
+        self.isHapticEnabled = isHapticEnabled
+        self.action = action
+        self.label = label
+    }
+
+    var body: some View {
+        Button(action: {}) {
+            label()
+        }
+        .buttonStyle(PressDetectButtonStyle(onPressChanged: { pressed in
+            if pressed {
+                repeater.start(command: command, isConnected: isConnected, isHapticEnabled: isHapticEnabled, action: action)
+            } else {
+                repeater.cancel()
+            }
+        }))
+    }
+}
+
+struct PressDetectButtonStyle: ButtonStyle {
+    let onPressChanged: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                onPressChanged(pressed)
+            }
+    }
+}
+
+@MainActor
+final class RepeaterWrapper: ObservableObject {
+    private let coreRepeater = PressHoldRepeater()
+
+    func start(command: RemoteCommand, isConnected: Bool, isHapticEnabled: Bool, action: @escaping (RemoteCommand) -> Void) {
+        Task {
+            await coreRepeater.startPress(
+                command: command,
+                isSupportedCheck: { isConnected },
+                executeCommand: { action(command) },
+                onRepeatStart: {
+                    if isHapticEnabled {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    }
+                }
+            )
+        }
+    }
+
+    func cancel() {
+        coreRepeater.cancel()
     }
 }
 #endif
