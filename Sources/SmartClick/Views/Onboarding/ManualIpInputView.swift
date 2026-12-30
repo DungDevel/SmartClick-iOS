@@ -69,6 +69,7 @@ struct ManualIpInputView: View {
             Spacer()
 
             Button(action: {
+                ipAddress = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
                 let store = TvDeviceStore.shared
                 let trimmedName = tvNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
                 let finalName = trimmedName.isEmpty ? "\(selectedBrand.uppercased()) TV" : trimmedName
