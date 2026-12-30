@@ -191,7 +191,7 @@ struct SettingsView: View {
                 VStack(spacing: 20) {
                     Text(localization.localized("add_tv"))
                         .font(.title3.bold())
-                    TextField(localization.localized("connect_tv"), text: $newTvName)
+                    TextField(localization.localized("tv_name_hint"), text: $newTvName)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .padding(.horizontal)
                     TextField(localization.localized("manual_ip_hint"), text: $newTvIp)
@@ -256,7 +256,7 @@ struct SettingsView: View {
                 .padding()
             }
             .alert(localization.localized("device_management"), isPresented: $showRenameAlert) {
-                TextField("TV Name", text: $renameText)
+                TextField(localization.localized("tv_name_hint"), text: $renameText)
                 Button(localization.localized("cancel"), role: .cancel) {
                     renamingDevice = nil
                 }

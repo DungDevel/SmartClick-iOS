@@ -36,7 +36,7 @@ struct ManualIpInputView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
-            TextField(localization.localized("connect_tv"), text: $tvNameInput)
+            TextField(localization.localized("tv_name_hint"), text: $tvNameInput)
                 .textFieldStyle(RoundedBorderTextFieldStyle())
                 .padding(.horizontal, 32)
 
