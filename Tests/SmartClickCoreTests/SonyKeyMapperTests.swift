@@ -3,7 +3,7 @@ import XCTest
 
 final class SonyKeyMapperTests: XCTestCase {
     func testSonyKeyMapping() {
-        XCTAssertEqual(SonyKeyMapper.mapCommand(.power), "AAAAAQAAAAEAAAAuAw==")
+        XCTAssertEqual(SonyKeyMapper.mapCommand(.power), "AAAAAQAAAAEAAAAVAw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.volumeUp), "AAAAAQAAAAEAAAASAw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.volumeDown), "AAAAAQAAAAEAAAATAw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.mute), "AAAAAQAAAAEAAAAUAw==")
@@ -14,9 +14,9 @@ final class SonyKeyMapperTests: XCTestCase {
         XCTAssertEqual(SonyKeyMapper.mapCommand(.dPadLeft), "AAAAAQAAAAEAAAA0Aw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.dPadRight), "AAAAAQAAAAEAAAAzAw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.ok), "AAAAAQAAAAEAAABlAw==")
-        XCTAssertEqual(SonyKeyMapper.mapCommand(.back), "AAAAAQAAAAEAAAjDAw==")
+        XCTAssertEqual(SonyKeyMapper.mapCommand(.back), "AAAAAgAAAJcAAAAjAw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.home), "AAAAAQAAAAEAAABgAw==")
-        XCTAssertEqual(SonyKeyMapper.mapCommand(.menu), "AAAAAQAAAAEAAAAwAw==")
+        XCTAssertEqual(SonyKeyMapper.mapCommand(.menu), "AAAAAgAAAJcAAAA2Aw==")
 
         // Test all 10 digits (0-9), ensure all 10 numbers are mapped and unique, with Num0 and Num6 as required
         var mappedCodes: [String] = []

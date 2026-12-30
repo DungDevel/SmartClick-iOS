@@ -97,6 +97,7 @@ public class SonyController: ObservableObject, ITvController {
         case .text:
             feedbackMessage = "Text input not supported on Sony TV"
             return
+        default:
             break
         }
 
