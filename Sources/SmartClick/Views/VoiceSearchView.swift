@@ -253,6 +253,7 @@ public struct VoiceSearchView<T: ITvController>: View {
 
         session.onSendCommand = { intent in
             commandTask = Task { @MainActor in
+                ConnectionLogStore.shared.addLog("Voice: Recognized: \(recognizedText)")
                 let parsedIntents = IntentParser.parseAll(recognizedText, language: localization.currentLanguage.rawValue)
                 let intentSummary = parsedIntents.map { "\($0.intent) (x\($0.count))" }.joined(separator: ", ")
                 ConnectionLogStore.shared.addLog("Voice: Parsed intents: \(intentSummary)")
@@ -341,7 +342,6 @@ public struct VoiceSearchView<T: ITvController>: View {
                     isFinal = result.isFinal
                     if isFinal {
                         session.didReceiveFinalResult(transcribed)
-                        ConnectionLogStore.shared.addLog("Voice: Recognized: \(transcribed)")
                     } else {
                         session.didReceivePartialResult(transcribed)
                     }
