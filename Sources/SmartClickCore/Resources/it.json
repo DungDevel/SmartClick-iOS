@@ -492,5 +492,9 @@
   "channel_not_configured": "Channel not configured",
   "cmd_desc_open_channel": "Open Channel: %@",
   "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
-  "psk_hint": "Pre-Shared Key (PSK)"
+  "psk_hint": "Pre-Shared Key (PSK)",
+  "android_tv_pairing_title": "Android TV Pairing (Experimental)",
+  "android_tv_pairing_desc": "Enter your Android TV IP address and the 6-character PIN displayed on the screen.",
+  "enter_pin_prompt": "Enter 6-character PIN",
+  "pair_button": "Start Pairing"
 }
