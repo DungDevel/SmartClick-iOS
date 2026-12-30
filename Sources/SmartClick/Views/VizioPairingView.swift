@@ -9,6 +9,13 @@ struct VizioPairingView: View {
     @State private var ipAddress: String = ""
     @State private var pinCode: String = ""
 
+    private var canStart: Bool {
+        switch session.pairingState {
+        case .idle, .failed, .success: return true
+        default: return false
+        }
+    }
+
     var body: some View {
         Form {
             Section(header: Text(localization.localized("vizio_pairing_title"))) {
@@ -18,9 +25,9 @@ struct VizioPairingView: View {
 
                 TextField(localization.localized("manual_ip_hint"), text: $ipAddress)
                     .keyboardType(.numbersAndPunctuation)
-                    .disabled(session.pairingState != .idle && session.pairingState != .failed(""))
+                    .disabled(!canStart)
 
-                if session.pairingState == .waitingForPin || session.pairingState == .pairing {
+                if canStart {
                     TextField(localization.localized("enter_pin_prompt"), text: $pinCode)
                         .keyboardType(.asciiCapable)
                 }

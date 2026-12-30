@@ -77,8 +77,7 @@ public class VizioPairingSession: NSObject, ObservableObject, URLSessionDelegate
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let status = json["STATUS"] as? [String: Any],
                   (status["RESULT"] as? String)?.lowercased() == "success",
-                  let items = json["ITEMS"] as? [[String: Any]],
-                  let item = items.first,
+                  let item = json["ITEM"] as? [String: Any],
                   let token = item["PAIRING_REQ_TOKEN"] as? Int,
                   let chType = item["CHALLENGE_TYPE"] as? Int else {
                 return false
@@ -129,6 +128,16 @@ public class VizioPairingSession: NSObject, ObservableObject, URLSessionDelegate
 
                 KeychainHelper.shared.save(key: "vizio_auth_token_\(currentIp)", value: authToken)
                 KeychainHelper.shared.save(key: "vizio_auth_token", value: authToken)
+                let store = TvDeviceStore.shared
+                if let old = store.devices.first(where: { $0.ipAddress == currentIp }) {
+                    _ = try? store.removeDevice(id: old.id)
+                }
+                do {
+                    try store.addDevice(SavedTvDevice(name: "Vizio TV", ipAddress: currentIp, protocolType: "vizio", isActive: true))
+                } catch {
+                    pairingState = .failed("Free plan: remove the old TV first")
+                    return
+                }
                 pairingState = .success
                 feedbackMessage = "Pairing successful!"
             } catch {
@@ -146,7 +155,7 @@ public class VizioPairingSession: NSObject, ObservableObject, URLSessionDelegate
                 request.httpMethod = "PUT"
                 request.timeoutInterval = 5.0
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                request.httpBody = VizioMessageBuilder.cancelPairingBody()
+                request.httpBody = VizioMessageBuilder.cancelPairingBody(challengeType: challengeType ?? 1, pairingReqToken: pairingReqToken ?? 0)
                 _ = try? await urlSession.data(for: request)
             }
         }

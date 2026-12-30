@@ -19,10 +19,12 @@ public struct VizioMessageBuilder {
         return try? JSONSerialization.data(withJSONObject: dict)
     }
 
-    public static func cancelPairingBody(deviceId: String = "SmartClick") -> Data? {
+    public static func cancelPairingBody(deviceId: String = "SmartClick", challengeType: Int = 1, pairingReqToken: Int = 0) -> Data? {
         let dict: [String: Any] = [
             "DEVICE_ID": deviceId,
-            "RESPONSE_VALUE": "1111"
+            "CHALLENGE_TYPE": challengeType,
+            "RESPONSE_VALUE": "1111",
+            "PAIRING_REQ_TOKEN": pairingReqToken
         ]
         return try? JSONSerialization.data(withJSONObject: dict)
     }

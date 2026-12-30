@@ -62,7 +62,7 @@ public class VizioController: NSObject, ObservableObject, ITvController, URLSess
     }
 
     private func testConnection(ip: String, port: Int) async -> Bool {
-        guard let url = URL(string: "https://\(ip):\(port)/state/device/basics") else { return false }
+        guard let url = URL(string: "https://\(ip):\(port)/state/device/power_mode") else { return false }
         var request = URLRequest(url: url)
         request.timeoutInterval = 5.0
         if let token = authToken {
@@ -96,12 +96,8 @@ public class VizioController: NSObject, ObservableObject, ITvController, URLSess
         }
 
         switch command {
-        case .text(let str):
-            for char in str {
-                if let key = VizioKeyMapper.mapCommand(.numpad(Int(String(char)) ?? 0)) {
-                    await sendKey(codeset: key.codeset, code: key.code)
-                }
-            }
+        case .text:
+            feedbackMessage = "Text input not supported on Vizio TV"
             return
         default:
             break

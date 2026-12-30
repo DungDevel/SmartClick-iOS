@@ -96,6 +96,7 @@ struct SettingsView: View {
                                         KeychainHelper.shared.delete(key: "sony_psk_\(device.ipAddress)")
                                     } else if device.protocolType == "vizio" {
                                         KeychainHelper.shared.delete(key: "vizio_auth_token_\(device.ipAddress)")
+                                        UserDefaults.standard.removeObject(forKey: "vizio_cert_sha256_\(device.ipAddress)")
                                     }
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
