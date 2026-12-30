@@ -10,6 +10,20 @@ final class LgKeyMapperTests: XCTestCase {
         XCTAssertEqual(dpadUp.pointerKey, "UP")
     }
 
+    func testLgNumpadMapping() {
+        for digit in 0...9 {
+            let mapping = LgKeyMapper.mapCommand(.numpad(digit))
+            XCTAssertEqual(mapping.pointerKey, String(digit))
+        }
+        let mapping10 = LgKeyMapper.mapCommand(.numpad(10))
+        XCTAssertNil(mapping10.pointerKey)
+        XCTAssertNil(mapping10.uri)
+        XCTAssertNil(mapping10.rawPayload)
+
+        let mappingNeg = LgKeyMapper.mapCommand(.numpad(-1))
+        XCTAssertNil(mappingNeg.pointerKey)
+    }
+
     func testLgMessageBuilder() {
         let reg = LgMessageBuilder.buildRegisterMessage(clientKey: "test_key")
         XCTAssertNotNil(reg)

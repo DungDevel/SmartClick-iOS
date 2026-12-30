@@ -31,6 +31,9 @@ public struct LgKeyMapper {
             return (nil, "HOME", nil)
         case .favorites:
             return (nil, "FAVORITES", nil)
+        case .numpad(let digit):
+            guard digit >= 0 && digit <= 9 else { return (nil, nil, nil) }
+            return (nil, "\(digit)", nil)
         default:
             return (nil, nil, nil)
         }

@@ -205,9 +205,13 @@ public class LgWebOsController: ObservableObject, ITvController {
                 handleConnectionLoss()
             }
         } else if let pointerKey = mapping.pointerKey {
+            guard let pointerSocket = pointerSocketTask else {
+                feedbackMessage = "Pointer socket not ready"
+                return
+            }
             let payload = LgMessageBuilder.buildPointerButtonPayload(name: pointerKey)
             do {
-                try await pointerSocketTask?.send(.string(payload))
+                try await pointerSocket.send(.string(payload))
                 ConnectionLogStore.shared.addLog("LGTV: Sent pointer command \(command)")
                 feedbackMessage = "Sent: \(command)"
             } catch {

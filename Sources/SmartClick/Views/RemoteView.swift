@@ -399,7 +399,7 @@ struct RemoteView<T: ITvController>: View {
 
     @ViewBuilder
     private var favoriteChannels: some View {
-        if tvProtocol != "lg" && !channelStore.channels.isEmpty {
+        if !channelStore.channels.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(channelStore.channels) { channel in
