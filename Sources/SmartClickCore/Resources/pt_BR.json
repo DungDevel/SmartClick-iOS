@@ -491,5 +491,7 @@
   "cmd_desc_open_channel": "Open Channel: %@",
   "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
   "psk_hint": "Pre-Shared Key (PSK)",
-  "cmd_desc_back": "Back"
+  "cmd_desc_back": "Back",
+  "invalid_local_ip": "Invalid local IP address",
+  "tv_name_hint": "TV Name"
 }

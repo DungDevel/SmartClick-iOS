@@ -487,5 +487,7 @@
   "cmd_desc_open_channel": "Mở kênh: %@",
   "sony_instructions": "Bật Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
   "psk_hint": "Pre-Shared Key (PSK)",
-  "cmd_desc_back": "Quay lại"
+  "cmd_desc_back": "Quay lại",
+  "invalid_local_ip": "Địa chỉ IP mạng nội bộ không hợp lệ",
+  "tv_name_hint": "Tên TV"
 }

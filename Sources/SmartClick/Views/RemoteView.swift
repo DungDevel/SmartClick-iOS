@@ -12,6 +12,7 @@ struct RemoteView<T: ITvController>: View {
     @State private var showPowerConfirm: Bool = false
     @State private var showUnsupported: Bool = false
     @State private var isSwitchingChannel: Bool = false
+    @State private var showIpError: Bool = false
     @ObservedObject private var channelStore = TvChannelStore.shared
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
     @AppStorage("isHapticEnabled") private var isHapticEnabled: Bool = true
@@ -95,7 +96,11 @@ struct RemoteView<T: ITvController>: View {
 
     private func connectOrUpdate() {
         ipInput = ipInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard TvIpValidator.isValidLocalIp(ipInput) else { return }
+        guard TvIpValidator.isValidLocalIp(ipInput) else {
+            showIpError = true
+            return
+        }
+        showIpError = false
         let store = TvDeviceStore.shared
         let active = store.devices.first(where: { $0.isActive }) ?? store.devices.first
         if active?.protocolType == "sony", let oldIp = active?.ipAddress, oldIp != ipInput {
@@ -159,30 +164,47 @@ struct RemoteView<T: ITvController>: View {
             .padding(.horizontal)
 
             if case .disconnected = controller.connectionState {
-                HStack(spacing: 10) {
-                    TextField(localization.localized("ip_address_label"), text: $ipInput)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.numbersAndPunctuation)
-                    Button(localization.localized("connect_tv")) {
-                        connectOrUpdate()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 10) {
+                        TextField(localization.localized("ip_address_label"), text: $ipInput)
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .keyboardType(.numbersAndPunctuation)
+                        Button(localization.localized("connect_tv")) {
+                            connectOrUpdate()
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(.borderedProminent)
+                    if showIpError {
+                        Text(localization.localized("invalid_local_ip"))
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
                 }
                 .padding(.horizontal)
             } else if case .error = controller.connectionState {
-                HStack(spacing: 10) {
-                    TextField(localization.localized("ip_address_label"), text: $ipInput)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.numbersAndPunctuation)
-                    Button(localization.localized("try_again")) {
-                        connectOrUpdate()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 10) {
+                        TextField(localization.localized("ip_address_label"), text: $ipInput)
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .keyboardType(.numbersAndPunctuation)
+                        Button(localization.localized("try_again")) {
+                            connectOrUpdate()
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(.borderedProminent)
+                    if showIpError {
+                        Text(localization.localized("invalid_local_ip"))
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
                 }
                 .padding(.horizontal)
             }
         }
         .padding(.top, 8)
+        .onChange(of: ipInput) { _, _ in
+            showIpError = false
+        }
     }
 
     private var isConnectedState: Bool {

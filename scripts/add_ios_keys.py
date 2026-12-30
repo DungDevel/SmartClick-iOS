@@ -75,7 +75,9 @@ EXTRA_EN = {
     "cmd_desc_open_channel": "Open Channel: %@",
     "sony_instructions": "Enable Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
     "psk_hint": "Pre-Shared Key (PSK)",
-    "cmd_desc_back": "Back"
+    "cmd_desc_back": "Back",
+    "invalid_local_ip": "Invalid local IP address",
+    "tv_name_hint": "TV Name"
 }
 
 EXTRA_VI = {
@@ -103,6 +105,8 @@ EXTRA_VI = {
     "sony_instructions": "Bật Settings > Network & Internet > Home Network > IP Control > Authentication > Normal and Pre-Shared Key.",
     "psk_hint": "Pre-Shared Key (PSK)",
     "cmd_desc_back": "Quay lại",
+    "invalid_local_ip": "Địa chỉ IP mạng nội bộ không hợp lệ",
+    "tv_name_hint": "Tên TV",
     "troubleshooting_title": "Không kết nối được?",
     "troubleshooting_items": "• TV đang bật\n• Không dùng Wi-Fi khách\n• Tắt VPN trên iPhone\n• Kiểm tra lại IP\n• Gửi Nhật ký kết nối",
     "feedback_empty_error": "Vui lòng nhập nội dung.",
