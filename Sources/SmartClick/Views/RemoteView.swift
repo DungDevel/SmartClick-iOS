@@ -87,6 +87,11 @@ struct RemoteView<T: ITvController>: View {
         }
         .navigationTitle(localization.localized("tab_remote"))
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = isConnectedState }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: isConnectedState) { _, connected in
+            UIApplication.shared.isIdleTimerDisabled = connected
+        }
         .onAppear {
             if let active = TvDeviceStore.shared.devices.first(where: { $0.isActive }) ?? TvDeviceStore.shared.devices.first {
                 ipInput = active.ipAddress
