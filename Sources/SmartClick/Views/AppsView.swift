@@ -190,8 +190,14 @@ struct AppsView: View {
         }
 
         if tvProtocol == "samsung" {
-            alertMessage = localization.localized("command_not_supported")
-            ConnectionLogStore.shared.addLog("Apps: Samsung app launch not supported for ID \(appId)")
+            let success = await samsungController.launchApp(appId: appId)
+            if success {
+                alertMessage = localization.localized("channels_app_launch_success")
+                ConnectionLogStore.shared.addLog("Apps: Successfully sent launch command for Samsung app \(app.name) (ID: \(appId))")
+            } else {
+                alertMessage = localization.localized("channels_app_launch_failed")
+                ConnectionLogStore.shared.addLog("Apps: Failed to launch Samsung app \(app.name) (ID: \(appId))")
+            }
         } else if tvProtocol == "lg" {
             let success = await lgController.launchApp(appId: appId)
             if success {

@@ -456,7 +456,18 @@ public struct VoiceSearchView<T: ITvController>: View {
             case .channelDown:
                 await controller.sendCommand(.channelDown)
             case .openApp(let appId):
-                if let lgCtrl = controller as? LgWebOsController {
+                if let samsungCtrl = controller as? SamsungTizenController {
+                    let apps = ChannelCatalog.loadChannels()
+                    let matched = apps.first { app in
+                        app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
+                    }
+                    if let app = matched, let samsungId = app.protocolIds["samsung"] {
+                        let success = await samsungCtrl.launchApp(appId: samsungId)
+                        status = success ? localization.localized("cmd_status_sent") : localization.localized("cmd_status_failed")
+                    } else {
+                        status = localization.localized("cmd_status_failed")
+                    }
+                } else if let lgCtrl = controller as? LgWebOsController {
                     let apps = ChannelCatalog.loadChannels()
                     let matched = apps.first { app in
                         app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
@@ -482,7 +493,23 @@ public struct VoiceSearchView<T: ITvController>: View {
                     status = localization.localized("cmd_status_unsupported")
                 }
             case .openAppAndSearch(let appId, let query):
-                if let lgCtrl = controller as? LgWebOsController {
+                if let samsungCtrl = controller as? SamsungTizenController {
+                    let apps = ChannelCatalog.loadChannels()
+                    let matched = apps.first { app in
+                        app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
+                    }
+                    if let app = matched, let samsungId = app.protocolIds["samsung"] {
+                        let success = await samsungCtrl.launchApp(appId: samsungId)
+                        if success {
+                            pendingQueryToType = query
+                            status = localization.localized("cmd_status_sent")
+                        } else {
+                            status = localization.localized("cmd_status_failed")
+                        }
+                    } else {
+                        status = localization.localized("cmd_status_failed")
+                    }
+                } else if let lgCtrl = controller as? LgWebOsController {
                     let apps = ChannelCatalog.loadChannels()
                     let matched = apps.first { app in
                         app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
