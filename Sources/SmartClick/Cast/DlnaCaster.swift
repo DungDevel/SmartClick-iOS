@@ -33,6 +33,7 @@ public final class DlnaCaster: @unchecked Sendable {
 
         ConnectionLogStore.shared.addLog("DlnaCaster: Starting search and cast for TV at \(tvIp)")
 
+        cachedControlUrl = nil
         let finalControlUrl = try await getOrResolveControlUrl(tvIp: tvIp, brand: brand)
         try await sendSoapCommands(controlUrl: finalControlUrl, mediaUrl: mediaUrl, isVideo: isVideo)
         ConnectionLogStore.shared.addLog("DlnaCaster: Cast successfully playing")

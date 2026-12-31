@@ -142,7 +142,7 @@ struct CastView: View {
                         Image(systemName: "video.fill")
                             .font(.system(size: 48))
                             .foregroundColor(.accentColor)
-                        Text("Video Selected (.mp4)")
+                        Text("MP4")
                             .font(.headline)
                         if isConverting {
                             ProgressView()
