@@ -11,6 +11,7 @@ struct AppsView: View {
     @ObservedObject var rokuController: RokuController
     @ObservedObject var sonyController: SonyController
     @ObservedObject var vizioController: VizioController
+    @ObservedObject var panasonicController: PanasonicController
 
     @State private var apps: [TvAppModel] = []
     @State private var isLoading: Bool = true
@@ -28,6 +29,8 @@ struct AppsView: View {
             if case .connected = sonyController.connectionState { return true }
         } else if tvProtocol == "vizio" {
             if case .connected = vizioController.connectionState { return true }
+        } else if tvProtocol == "panasonic" {
+            if case .connected = panasonicController.connectionState { return true }
         }
         return false
     }
@@ -169,7 +172,6 @@ struct AppsView: View {
         Task {
             if tvProtocol == "sony" {
                 await sonyController.fetchApps()
-                await MainActor.run { self.errorMessage = sonyController.appListError }
                 await MainActor.run {
                     self.apps = sonyController.installedApps
                     self.isLoading = false
@@ -178,6 +180,12 @@ struct AppsView: View {
                 let vizioApps = allApps.filter { VizioAppCatalog.mapAppId($0.appId) != nil }
                 await MainActor.run {
                     self.apps = vizioApps
+                    self.isLoading = false
+                }
+            } else if tvProtocol == "panasonic" {
+                let panasonicApps = allApps.filter { PanasonicAppCatalog.mapAppId($0.appId) != nil }
+                await MainActor.run {
+                    self.apps = panasonicApps
                     self.isLoading = false
                 }
             } else if tvProtocol == "lg" {
@@ -247,13 +255,12 @@ struct AppsView: View {
             }
             success = await rokuController.launchApp(appId: appId)
         } else if tvProtocol == "sony" {
-            guard let uri = sonyController.appUri(for: app) else {
-                alertMessage = localization.localized("channels_app_launch_failed")
-                return
-            }
+            let uri = app.protocolIds["sony"] ?? app.name
             success = await sonyController.launchApp(uri: uri)
         } else if tvProtocol == "vizio" {
             success = await vizioController.launchApp(appId: app.appId)
+        } else if tvProtocol == "panasonic" {
+            success = await panasonicController.launchApp(appId: app.appId)
         } else {
             success = false
         }

@@ -110,6 +110,8 @@ struct SettingsView: View {
                                     } else if device.protocolType == "androidtv" {
                                         KeychainHelper.shared.delete(key: "androidtv_cert_sha256_\(device.ipAddress)")
                                         KeychainHelper.shared.delete(key: "androidtv_cert_sha256")
+                                    } else if device.protocolType == "panasonic" {
+                                        KeychainHelper.shared.delete(key: "panasonic_psk_\(device.ipAddress)")
                                     }
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
@@ -126,18 +128,6 @@ struct SettingsView: View {
                 Section(header: Text(localization.localized("my_tv_channels"))) {
                     NavigationLink(destination: TvChannelsView()) {
                         Label(localization.localized("my_tv_channels"), systemImage: "tv")
-                    }
-                }
-
-                Section(header: Text(localization.localized("android_tv_pairing_title"))) {
-                    NavigationLink(destination: AndroidTvPairingView()) {
-                        Label(localization.localized("android_tv_pairing_title"), systemImage: "tv.badge.wifi")
-                    }
-                }
-
-                Section(header: Text(localization.localized("vizio_pairing_title"))) {
-                    NavigationLink(destination: VizioPairingView()) {
-                        Label(localization.localized("vizio_pairing_title"), systemImage: "tv.badge.wifi")
                     }
                 }
 
@@ -208,7 +198,7 @@ struct SettingsView: View {
                         Text(localization.localized("theme_light")).tag("light")
                         Text(localization.localized("theme_dark")).tag("dark")
                     }
-                    .pickerStyle(SegmentedPickerStyle())
+                    .pickerStyle(.menu)
 
                     Toggle(isOn: $isHapticEnabled) {
                         Label(localization.localized("haptic_feedback"), systemImage: "iphone.radiowaves.left.and.right")
@@ -238,8 +228,9 @@ struct SettingsView: View {
                             Text("Sony Bravia").tag("sony")
                             Text("Vizio SmartCast").tag("vizio")
                             Text("Android TV").tag("androidtv")
+                            Text("Panasonic Viera").tag("panasonic")
                         }
-                        .pickerStyle(SegmentedPickerStyle())
+                        .pickerStyle(.menu)
                         .padding(.horizontal)
 
                         if newTvProtocol == "sony" {
@@ -247,13 +238,13 @@ struct SettingsView: View {
                                 .textFieldStyle(RoundedBorderTextFieldStyle())
                                 .padding(.horizontal)
                         } else if newTvProtocol == "vizio" {
-NavigationLink(destination: VizioPairingView(initialIp: newTvIp, onPaired: { showAddTvSheet = false })) {
-    Text(localization.localized("pair_button")).font(.headline).frame(maxWidth: .infinity).padding()
-        .background(TvIpValidator.isValidLocalIp(newTvIp) ? Color.accentColor : Color.gray)
-        .foregroundColor(.white).cornerRadius(10)
-}
-.disabled(!TvIpValidator.isValidLocalIp(newTvIp))
-.padding(.horizontal)
+                            NavigationLink(destination: VizioPairingView(initialIp: newTvIp, onPaired: { showAddTvSheet = false })) {
+                                Text(localization.localized("pair_button")).font(.headline).frame(maxWidth: .infinity).padding()
+                                    .background(TvIpValidator.isValidLocalIp(newTvIp) ? Color.accentColor : Color.gray)
+                                    .foregroundColor(.white).cornerRadius(10)
+                            }
+                            .disabled(!TvIpValidator.isValidLocalIp(newTvIp))
+                            .padding(.horizontal)
                         } else if newTvProtocol == "androidtv" {
                             NavigationLink(destination: AndroidTvPairingView(initialIp: newTvIp, onPaired: { showAddTvSheet = false })) {
                                 Text(localization.localized("pair_button"))

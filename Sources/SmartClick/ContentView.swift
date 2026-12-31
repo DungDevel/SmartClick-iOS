@@ -24,6 +24,7 @@ struct ContentView: View {
     @StateObject private var sonyController = SonyController()
     @StateObject private var vizioController = VizioController()
     @StateObject private var androidTvController = AndroidTvController()
+    @StateObject private var panasonicController = PanasonicController()
     @ObservedObject private var deviceStore = TvDeviceStore.shared
     @ObservedObject private var localization = LocalizationManager.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -43,6 +44,7 @@ struct ContentView: View {
                                 Text("Sony Bravia").tag("sony")
                                 Text("Vizio SmartCast").tag("vizio")
                                 Text("Android TV").tag("androidtv")
+                                Text("Panasonic Viera").tag("panasonic")
                             }
                             .pickerStyle(.menu)
                             .padding()
@@ -57,6 +59,8 @@ struct ContentView: View {
                                 RemoteView(controller: vizioController)
                             } else if tvProtocol == "androidtv" {
                                 RemoteView(controller: androidTvController)
+                            } else if tvProtocol == "panasonic" {
+                                RemoteView(controller: panasonicController)
                             } else {
                                 RemoteView(controller: rokuController)
                             }
@@ -70,7 +74,14 @@ struct ContentView: View {
                         if tvProtocol == "androidtv" {
                             Text(localization.localized("not_supported"))
                         } else {
-                            AppsView(samsungController: samsungController, lgController: lgController, rokuController: rokuController, sonyController: sonyController, vizioController: vizioController)
+                            AppsView(
+                                samsungController: samsungController,
+                                lgController: lgController,
+                                rokuController: rokuController,
+                                sonyController: sonyController,
+                                vizioController: vizioController,
+                                panasonicController: panasonicController
+                            )
                         }
                     }
                         .tabItem {
@@ -138,6 +149,7 @@ struct ContentView: View {
         case "sony": state = sonyController.connectionState
         case "vizio": state = vizioController.connectionState
         case "androidtv": state = androidTvController.connectionState
+        case "panasonic": state = panasonicController.connectionState
         default: state = rokuController.connectionState
         }
         if case .error = state { connectActiveDevice() }
@@ -155,6 +167,7 @@ struct ContentView: View {
             await sonyController.disconnect()
             await vizioController.disconnect()
             await androidTvController.disconnect()
+            await panasonicController.disconnect()
             if tvProtocol == "samsung" {
                 await samsungController.connect(ipAddress: ip)
             } else if tvProtocol == "lg" {
@@ -165,6 +178,8 @@ struct ContentView: View {
                 await vizioController.connect(ipAddress: ip)
             } else if tvProtocol == "androidtv" {
                 await androidTvController.connect(ipAddress: ip)
+            } else if tvProtocol == "panasonic" {
+                await panasonicController.connect(ipAddress: ip)
             } else {
                 await rokuController.connect(ipAddress: ip)
             }

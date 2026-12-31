@@ -109,6 +109,12 @@ struct RemoteView<T: ITvController>: View {
             return RokuKeyMapper.mapCommand(.favorites) != nil
         } else if tvProtocol == "sony" {
             return SonyKeyMapper.mapCommand(.favorites) != nil
+        } else if tvProtocol == "vizio" {
+            return VizioKeyMapper.mapCommand(.favorites) != nil
+        } else if tvProtocol == "androidtv" {
+            return AndroidTvKeyMapper.mapCommand(.favorites) != nil
+        } else if tvProtocol == "panasonic" {
+            return PanasonicKeyMapper.mapCommand(.favorites) != nil
         }
         return false
     }
@@ -123,8 +129,12 @@ struct RemoteView<T: ITvController>: View {
             return RokuKeyMapper.mapCommand(command) != nil
         } else if tvProtocol == "sony" {
             return SonyKeyMapper.mapCommand(command) != nil
+        } else if tvProtocol == "vizio" {
+            return VizioKeyMapper.mapCommand(command) != nil
         } else if tvProtocol == "androidtv" {
             return AndroidTvKeyMapper.mapCommand(command) != nil
+        } else if tvProtocol == "panasonic" {
+            return PanasonicKeyMapper.mapCommand(command) != nil
         }
         return false
     }

@@ -13,7 +13,8 @@ struct BrandSelectionView: View {
         ("Roku TV", "roku", "play.tv", true),
         ("Sony Bravia", "sony", "tv", true),
         ("Vizio SmartCast", "vizio", "tv", true),
-        ("Android TV", "androidtv", "tv", true)
+        ("Android TV", "androidtv", "tv", true),
+        ("Panasonic Viera", "panasonic", "tv", true)
     ]
 
     var body: some View {

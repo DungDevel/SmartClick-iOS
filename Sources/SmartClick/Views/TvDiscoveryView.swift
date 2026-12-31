@@ -160,9 +160,10 @@ struct TvDiscoveryView: View {
         async let sony = probeSony(ip: ip)
         async let vizio = probeVizio(ip: ip)
         async let androidTv = probeAndroidTv(ip: ip)
+        async let panasonic = probePanasonic(ip: ip)
         async let lg = probeLg(ip: ip)
 
-        let results = await [samsung, roku, sony, vizio, androidTv, lg].compactMap { $0 }
+        let results = await [samsung, roku, sony, vizio, androidTv, panasonic, lg].compactMap { $0 }
         return TvDiscoveryEngine.selectBestTv(from: results)
     }
 
@@ -231,6 +232,21 @@ struct TvDiscoveryView: View {
         let isOpen = await checkPortOpen(ip: ip, port: 6466, timeout: 1.0)
         if isOpen {
             return DiscoveredTv(name: "Android TV (?)", brand: "Android TV", protocolType: "androidtv", ip: ip)
+        }
+        return nil
+    }
+
+    private func probePanasonic(ip: String) async -> DiscoveredTv? {
+        guard let url = URL(string: "http://\(ip):55000/nrc/sdd_0.xml") else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 1.0
+        if let (data, resp) = try? await URLSession.shared.data(for: req),
+           let httpResp = resp as? HTTPURLResponse, (200...299).contains(httpResp.statusCode),
+           let xmlString = String(data: data, encoding: .utf8) {
+            let tvType = PanasonicDiscovery.parseSddXml(xmlString)
+            if tvType == .unencrypted {
+                return DiscoveredTv(name: "Panasonic TV", brand: "Panasonic", protocolType: "panasonic", ip: ip)
+            }
         }
         return nil
     }
