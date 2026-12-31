@@ -155,40 +155,91 @@ struct TvDiscoveryView: View {
     }
 
     private func probeTv(ip: String) async -> DiscoveredTv? {
-        // 1. Check Samsung (http://ip:8001/api/v2/)
-        if let url = URL(string: "http://\(ip):8001/api/v2/") {
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 1.0
-            if let (data, resp) = try? await URLSession.shared.data(for: req),
-               let httpResp = resp as? HTTPURLResponse, (200...299).contains(httpResp.statusCode) {
-                var devName = "Samsung TV"
-                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                   let device = json["device"] as? [String: Any],
-                   let model = device["modelName"] as? String {
-                    devName = model
-                }
-                return DiscoveredTv(name: devName, brand: "Samsung", protocolType: "samsung", ip: ip)
+        async let samsung = probeSamsung(ip: ip)
+        async let roku = probeRoku(ip: ip)
+        async let sony = probeSony(ip: ip)
+        async let vizio = probeVizio(ip: ip)
+        async let androidTv = probeAndroidTv(ip: ip)
+        async let lg = probeLg(ip: ip)
+
+        let results = await [samsung, roku, sony, vizio, androidTv, lg].compactMap { $0 }
+        return TvDiscoveryEngine.selectBestTv(from: results)
+    }
+
+    private func probeSamsung(ip: String) async -> DiscoveredTv? {
+        guard let url = URL(string: "http://\(ip):8001/api/v2/") else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 1.0
+        if let (data, resp) = try? await URLSession.shared.data(for: req),
+           let httpResp = resp as? HTTPURLResponse, (200...299).contains(httpResp.statusCode) {
+            var devName = "Samsung TV"
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let device = json["device"] as? [String: Any],
+               let model = device["modelName"] as? String {
+                devName = model
+            }
+            return DiscoveredTv(name: devName, brand: "Samsung", protocolType: "samsung", ip: ip)
+        }
+        return nil
+    }
+
+    private func probeRoku(ip: String) async -> DiscoveredTv? {
+        guard let url = RokuUrlBuilder.deviceInfoUrl(ip: ip) else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 1.0
+        if let (data, resp) = try? await URLSession.shared.data(for: req),
+           let httpResp = resp as? HTTPURLResponse, (200...299).contains(httpResp.statusCode) {
+            let xml = String(data: data, encoding: .utf8) ?? ""
+            let devName = RokuXmlParser.parseDeviceInfoName(xml) ?? "Roku TV"
+            return DiscoveredTv(name: devName, brand: "Roku", protocolType: "roku", ip: ip)
+        }
+        return nil
+    }
+
+    private func probeSony(ip: String) async -> DiscoveredTv? {
+        guard let url = URL(string: "http://\(ip)/sony/system") else { return nil }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 1.0
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "method": "getInterfaceInformation",
+            "id": 33,
+            "params": [],
+            "version": "1.0"
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        if let (data, resp) = try? await URLSession.shared.data(for: req),
+           let httpResp = resp as? HTTPURLResponse, (200...299).contains(httpResp.statusCode) {
+            let info = TvDiscoveryEngine.parseSonySystemResponse(data)
+            if info.isTv {
+                return DiscoveredTv(name: info.modelName, brand: "Sony", protocolType: "sony", ip: ip)
             }
         }
+        return nil
+    }
 
-        // 2. Check Roku (http://ip:8060/query/device-info)
-        if let url = RokuUrlBuilder.deviceInfoUrl(ip: ip) {
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 1.0
-            if let (data, resp) = try? await URLSession.shared.data(for: req),
-               let httpResp = resp as? HTTPURLResponse, (200...299).contains(httpResp.statusCode) {
-                let xml = String(data: data, encoding: .utf8) ?? ""
-                let devName = RokuXmlParser.parseDeviceInfoName(xml) ?? "Roku TV"
-                return DiscoveredTv(name: devName, brand: "Roku", protocolType: "roku", ip: ip)
-            }
+    private func probeVizio(ip: String) async -> DiscoveredTv? {
+        let isOpen = await checkPortOpen(ip: ip, port: 7345, timeout: 1.0)
+        if isOpen {
+            return DiscoveredTv(name: "Vizio TV (?)", brand: "Vizio", protocolType: "vizio", ip: ip)
         }
+        return nil
+    }
 
-        // 3. Check LG via port 3001 ("có thể là LG")
-        let isLgPortOpen = await checkPortOpen(ip: ip, port: 3001, timeout: 1.0)
-        if isLgPortOpen {
+    private func probeAndroidTv(ip: String) async -> DiscoveredTv? {
+        let isOpen = await checkPortOpen(ip: ip, port: 6466, timeout: 1.0)
+        if isOpen {
+            return DiscoveredTv(name: "Android TV (?)", brand: "Android TV", protocolType: "androidtv", ip: ip)
+        }
+        return nil
+    }
+
+    private func probeLg(ip: String) async -> DiscoveredTv? {
+        let isOpen = await checkPortOpen(ip: ip, port: 3001, timeout: 1.0)
+        if isOpen {
             return DiscoveredTv(name: "LG TV (?)", brand: "LG", protocolType: "lg", ip: ip)
         }
-
         return nil
     }
 

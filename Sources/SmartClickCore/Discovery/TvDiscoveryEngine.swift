@@ -23,7 +23,48 @@ public struct DiscoveredTv: Identifiable, Equatable, Sendable {
     }
 }
 
+public struct SonyDiscoveryInfo: Equatable, Sendable {
+    public let isTv: Bool
+    public let modelName: String
+
+    public init(isTv: Bool, modelName: String) {
+        self.isTv = isTv
+        self.modelName = modelName
+    }
+}
+
 public struct TvDiscoveryEngine {
+    public static let brandPriority: [String: Int] = [
+        "samsung": 1,
+        "roku": 2,
+        "sony": 3,
+        "vizio": 4,
+        "androidtv": 5,
+        "lg": 6
+    ]
+
+    public static func selectBestTv(from candidates: [DiscoveredTv]) -> DiscoveredTv? {
+        return candidates.min { a, b in
+            let pA = brandPriority[a.protocolType.lowercased()] ?? 99
+            let pB = brandPriority[b.protocolType.lowercased()] ?? 99
+            return pA < pB
+        }
+    }
+
+    public static func parseSonySystemResponse(_ data: Data) -> SonyDiscoveryInfo {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["error"] == nil,
+              let result = json["result"] as? [[Any]],
+              let firstGroup = result.first,
+              let infoDict = firstGroup.first as? [String: Any] else {
+            return SonyDiscoveryInfo(isTv: false, modelName: "Sony Bravia TV")
+        }
+        let category = (infoDict["productCategory"] as? String ?? infoDict["productcategory"] as? String ?? "").lowercased()
+        let model = infoDict["modelName"] as? String ?? infoDict["modelname"] as? String ?? "Sony Bravia TV"
+        let isTv = (category == "tv")
+        return SonyDiscoveryInfo(isTv: isTv, modelName: model)
+    }
+
     public static func getEn0IpAddress() -> String? {
         var address: String?
         var ifaddrsPtr: UnsafeMutablePointer<ifaddrs>? = nil

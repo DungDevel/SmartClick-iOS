@@ -29,5 +29,5 @@ wsl -d Ubuntu -- bash -lc "cd /mnt/e/smartclick/ios/SmartClick && swift test && 
   - Sony Bravia: Tích hợp qua IRCC-IP với Pre-Shared Key (PSK) và tính năng mở ứng dụng (appControl). Chưa thử TV thật.
   - Vizio SmartCast: Tích hợp qua API HTTPS (cổng 7345/9000) với xác thực Token/PIN và mở ứng dụng (app/launch). Chưa thử TV thật.
   - Android TV: Đã viết phần lõi điều khiển Remote v2 và giao diện ghép nối/điều khiển; chưa thử trên TV thật.
-  - Nghiệm thu trên phần cứng thiết bị TV thật (Samsung Tizen, LG webOS, Sony Bravia, Vizio SmartCast, Android TV, Roku) cần máy Mac / thiết bị thật trong mạng LAN.
+  - Tự tìm TV (Discovery): Đã hỗ trợ phát hiện Samsung, Roku, Sony, Vizio, Android TV, LG cùng thứ tự ưu tiên; chưa thử trên TV thật.
 - Trước khi sửa file, xem git log; không hoàn tác các commit sửa tay (đã từng ghi đè cleanQuery và kiểm tra phủ định).
