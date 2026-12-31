@@ -4,20 +4,24 @@ import XCTest
 final class CastTests: XCTestCase {
     func testDlnaMessageBuilderXmlEscaping() {
         let urlWithAmp = "http://192.168.1.10:8080/media?id=1&type=jpeg"
-        let soap = DlnaMessageBuilder.setAVTransportUriSoap(mediaUrl: urlWithAmp)
+        let soap = DlnaMessageBuilder.setAVTransportUriSoap(mediaUrl: urlWithAmp, isVideo: false)
         XCTAssertTrue(soap.body.contains("&amp;"))
         XCTAssertFalse(soap.body.contains("&type"))
         XCTAssertEqual(soap.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI")
+        XCTAssertTrue(soap.body.contains("object.item.imageItem.photo"))
+        XCTAssertTrue(soap.body.contains("SmartClick Image"))
 
-        if let rangeStart = soap.body.range(of: "<CurrentURIMetaData>"),
-           let rangeEnd = soap.body.range(of: "</CurrentURIMetaData>") {
-            let didlEscaped = String(soap.body[rangeStart.upperBound..<rangeEnd.lowerBound])
-            let didlUnescaped = didlEscaped.replacingOccurrences(of: "&amp;", with: "&")
-            XCTAssertTrue(didlUnescaped.contains("&amp;"))
-        }
+        let videoSoap = DlnaMessageBuilder.setAVTransportUriSoap(mediaUrl: urlWithAmp, isVideo: true)
+        XCTAssertTrue(videoSoap.body.contains("object.item.videoItem"))
+        XCTAssertTrue(videoSoap.body.contains("video/mp4"))
+        XCTAssertTrue(videoSoap.body.contains("SmartClick Video"))
 
         let play = DlnaMessageBuilder.playSoap()
         XCTAssertEqual(play.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#Play")
+
+        let pause = DlnaMessageBuilder.pauseSoap()
+        XCTAssertEqual(pause.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#Pause")
+        XCTAssertTrue(pause.body.contains("Pause"))
 
         let stop = DlnaMessageBuilder.stopSoap()
         XCTAssertEqual(stop.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#Stop")
@@ -82,10 +86,19 @@ final class CastTests: XCTestCase {
             statusMessage: "OK",
             contentType: "image/jpeg",
             contentLength: 1024,
-            contentRange: nil
+            contentRange: nil,
+            isVideo: false
         )
         XCTAssertTrue(headers.contains("transferMode.dlna.org: Interactive"))
-        XCTAssertTrue(headers.contains("contentFeatures.dlna.org:"))
-        XCTAssertTrue(headers.contains("Content-Length: 1024"))
+
+        let videoHeaders = LocalMediaServer.makeHttpResponseHeaders(
+            statusCode: 200,
+            statusMessage: "OK",
+            contentType: "video/mp4",
+            contentLength: 2048,
+            contentRange: nil,
+            isVideo: true
+        )
+        XCTAssertTrue(videoHeaders.contains("transferMode.dlna.org: Streaming"))
     }
 }

@@ -22,32 +22,33 @@ final class LocalMediaServerTests: XCTestCase {
         XCTAssertNil(server.getActiveMediaUrl())
     }
 
-    func testMakeHttpResponseHeadMethod() {
-        let fileData = "0123456789ABCDEF".data(using: .utf8)!
-        let response = LocalMediaServer.makeHttpResponse(method: "HEAD", fileData: fileData, rangeHeader: nil, contentType: "image/jpeg")
+    func testChunkingAndReassembling() {
+        let originalString = "Hello world! This is a test file for chunked streaming in LocalMediaServer."
+        let fileData = originalString.data(using: .utf8)!
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileUrl = tempDir.appendingPathComponent("chunk_test_\(UUID().uuidString).txt")
+        try? fileData.write(to: fileUrl)
+        defer { try? FileManager.default.removeItem(at: fileUrl) }
 
-        let responseString = String(data: response, encoding: .utf8)!
-        XCTAssertTrue(responseString.contains("Content-Length: 16"))
-        XCTAssertFalse(responseString.contains("0123456789ABCDEF"))
-    }
+        guard let handle = try? FileHandle(forReadingFrom: fileUrl) else {
+            XCTFail("Failed to open file handle")
+            return
+        }
+        defer { handle.closeFile() }
 
-    func testMakeHttpResponseGetNoRange() {
-        let fileData = "0123456789ABCDEF".data(using: .utf8)!
-        let response = LocalMediaServer.makeHttpResponse(method: "GET", fileData: fileData, rangeHeader: nil, contentType: "image/jpeg")
+        var reassembledData = Data()
+        var remaining = fileData.count
+        while remaining > 0 {
+            if let chunk = LocalMediaServer.readChunk(fileHandle: handle, remainingBytes: remaining, chunkSize: 10) {
+                if chunk.isEmpty { break }
+                reassembledData.append(chunk)
+                remaining -= chunk.count
+            } else {
+                break
+            }
+        }
 
-        let responseString = String(data: response, encoding: .utf8)!
-        XCTAssertTrue(responseString.contains("Content-Length: 16"))
-        XCTAssertTrue(responseString.hasSuffix("0123456789ABCDEF"))
-    }
-
-    func testMakeHttpResponseGetRangeBytes2To5() {
-        let fileData = "0123456789ABCDEF".data(using: .utf8)!
-        let response = LocalMediaServer.makeHttpResponse(method: "GET", fileData: fileData, rangeHeader: "bytes=2-5", contentType: "image/jpeg")
-
-        let responseString = String(data: response, encoding: .utf8)!
-        XCTAssertTrue(responseString.contains("HTTP/1.1 206 Partial Content"))
-        XCTAssertTrue(responseString.contains("Content-Range: bytes 2-5/16"))
-        XCTAssertTrue(responseString.contains("Content-Length: 4"))
-        XCTAssertTrue(responseString.hasSuffix("2345"))
+        XCTAssertEqual(reassembledData, fileData)
+        XCTAssertEqual(String(data: reassembledData, encoding: .utf8), originalString)
     }
 }

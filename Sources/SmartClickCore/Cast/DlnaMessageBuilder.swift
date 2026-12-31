@@ -21,14 +21,18 @@ public struct DlnaMessageBuilder {
             .replacingOccurrences(of: "'", with: "&apos;")
     }
 
-    public static func setAVTransportUriSoap(mediaUrl: String) -> (soapAction: String, body: String) {
+    public static func setAVTransportUriSoap(mediaUrl: String, isVideo: Bool = false) -> (soapAction: String, body: String) {
         let escapedUrl = escapeXml(mediaUrl)
+        let itemClass = isVideo ? "object.item.videoItem" : "object.item.imageItem.photo"
+        let protocolInfo = isVideo ? "http-get:*:video/mp4:*" : "http-get:*:image/jpeg:*"
+        let title = isVideo ? "SmartClick Video" : "SmartClick Image"
+
         let didl = escapeXml("""
         <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">
           <item id="1" parentID="0" restricted="1">
-            <dc:title>SmartClick Image</dc:title>
-            <upnp:class>object.item.imageItem.photo</upnp:class>
-            <res protocolInfo="http-get:*:image/jpeg:*">\(escapedUrl)</res>
+            <dc:title>\(title)</dc:title>
+            <upnp:class>\(itemClass)</upnp:class>
+            <res protocolInfo="\(protocolInfo)">\(escapedUrl)</res>
           </item>
         </DIDL-Lite>
         """)
@@ -61,6 +65,20 @@ public struct DlnaMessageBuilder {
         </s:Envelope>
         """
         return ("urn:schemas-upnp-org:service:AVTransport:1#Play", body)
+    }
+
+    public static func pauseSoap() -> (soapAction: String, body: String) {
+        let body = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+          <s:Body>
+            <u:Pause xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+              <InstanceID>0</InstanceID>
+            </u:Pause>
+          </s:Body>
+        </s:Envelope>
+        """
+        return ("urn:schemas-upnp-org:service:AVTransport:1#Pause", body)
     }
 
     public static func stopSoap() -> (soapAction: String, body: String) {

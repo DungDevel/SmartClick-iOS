@@ -16,6 +16,12 @@ final class HttpRequestParserTests: XCTestCase {
         XCTAssertNotNil(range)
         XCTAssertEqual(range?.start, 100)
         XCTAssertEqual(range?.end, 200)
+
+        // bytes=-N (last N bytes)
+        let lastRange = HttpRequestParser.parseRange("bytes=-50", totalSize: 1000)
+        XCTAssertNotNil(lastRange)
+        XCTAssertEqual(lastRange?.start, 950)
+        XCTAssertEqual(lastRange?.end, 999)
     }
 
     func testMakeResponsePartial() {
@@ -26,5 +32,19 @@ final class HttpRequestParserTests: XCTestCase {
         XCTAssertEqual(resp.startOffset, 0)
         XCTAssertEqual(resp.endOffset, 4)
         XCTAssertEqual(resp.contentLength, 5)
+    }
+
+    func testOutOfrangeReturns416() {
+        let resp = HttpRequestParser.makeRangeResponse(totalSize: 10, rangeHeader: "bytes=50-100")
+        XCTAssertEqual(resp.statusCode, 416)
+    }
+
+    func testEmptyFileHandling() {
+        let resp = HttpRequestParser.makeRangeResponse(totalSize: 0, rangeHeader: nil)
+        XCTAssertEqual(resp.statusCode, 200)
+        XCTAssertEqual(resp.contentLength, 0)
+
+        let respRange = HttpRequestParser.makeRangeResponse(totalSize: 0, rangeHeader: "bytes=0-10")
+        XCTAssertEqual(respRange.statusCode, 416)
     }
 }

@@ -112,39 +112,26 @@ public final class LocalMediaServer: @unchecked Sendable {
         return "http://\(wifiIp):\(port)/cast/\(randomUUID)/media"
     }
 
-    public static func makeHttpResponseHeaders(statusCode: Int, statusMessage: String, contentType: String, contentLength: Int, contentRange: String?) -> String {
+    public static func makeHttpResponseHeaders(statusCode: Int, statusMessage: String, contentType: String, contentLength: Int, contentRange: String?, isVideo: Bool = false) -> String {
+        let transferMode = isVideo ? "Streaming" : "Interactive"
         return "HTTP/1.1 \(statusCode) \(statusMessage)\r\n" +
               "Content-Type: \(contentType)\r\n" +
               "Content-Length: \(contentLength)\r\n" +
               (contentRange != nil ? "Content-Range: \(contentRange!)\r\n" : "") +
               "Accept-Ranges: bytes\r\n" +
-              "transferMode.dlna.org: Interactive\r\n" +
+              "transferMode.dlna.org: \(transferMode)\r\n" +
               "contentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n" +
               "Connection: close\r\n\r\n"
     }
 
-    public static func makeHttpResponse(method: String, fileData: Data, rangeHeader: String?, contentType: String) -> Data {
-        let fileSize = fileData.count
-        let rangeResponse = HttpRequestParser.makeRangeResponse(totalSize: fileSize, rangeHeader: rangeHeader)
-        let headers = makeHttpResponseHeaders(
-            statusCode: rangeResponse.statusCode,
-            statusMessage: rangeResponse.statusMessage,
-            contentType: contentType,
-            contentLength: rangeResponse.contentLength,
-            contentRange: rangeResponse.contentRange
-        )
-        var responseData = headers.data(using: .utf8)!
-        if method.uppercased() != "HEAD" {
-            if fileSize > 0, rangeResponse.startOffset < fileSize {
-                let start = rangeResponse.startOffset
-                let end = min(rangeResponse.endOffset, fileSize - 1)
-                if start <= end {
-                    let subData = fileData.subdata(in: start..<(end + 1))
-                    responseData.append(subData)
-                }
-            }
+    public static func readChunk(fileHandle: FileHandle, remainingBytes: Int, chunkSize: Int = 256 * 1024) -> Data? {
+        let bytesToRead = min(remainingBytes, chunkSize)
+        guard bytesToRead > 0 else { return Data() }
+        do {
+            return try fileHandle.read(upToCount: bytesToRead)
+        } catch {
+            return nil
         }
-        return responseData
     }
 
     #if canImport(Network)
@@ -170,20 +157,92 @@ public final class LocalMediaServer: @unchecked Sendable {
                     return
                 }
 
-                let contentType = filePath.hasSuffix(".mp4") ? "video/mp4" : "image/jpeg"
-                let fileURL = URL(fileURLWithPath: filePath)
-                let fileData = (try? Data(contentsOf: fileURL)) ?? Data()
+                let lowerPath = filePath.lowercased()
+                let isVideo = lowerPath.hasSuffix(".mp4")
+                let contentType = isVideo ? "video/mp4" : "image/jpeg"
 
-                let responseData = LocalMediaServer.makeHttpResponse(
-                    method: httpRequest.method,
-                    fileData: fileData,
-                    rangeHeader: httpRequest.rangeHeader,
-                    contentType: contentType
+                let fileURL = URL(fileURLWithPath: filePath)
+                guard let fileHandle = try? FileHandle(forReadingFrom: fileURL) else {
+                    let notFound = "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"
+                    connection.send(content: notFound.data(using: .utf8), completion: .contentProcessed({ _ in connection.cancel() }))
+                    return
+                }
+
+                let fileSize: Int
+                do {
+                    let attrs = try FileManager.default.attributesOfItem(atPath: filePath)
+                    fileSize = (attrs[.size] as? NSNumber)?.intValue ?? 0
+                } catch {
+                    fileSize = 0
+                }
+
+                let rangeResponse = HttpRequestParser.makeRangeResponse(totalSize: fileSize, rangeHeader: httpRequest.rangeHeader)
+                let headers = LocalMediaServer.makeHttpResponseHeaders(
+                    statusCode: rangeResponse.statusCode,
+                    statusMessage: rangeResponse.statusMessage,
+                    contentType: contentType,
+                    contentLength: rangeResponse.contentLength,
+                    contentRange: rangeResponse.contentRange,
+                    isVideo: isVideo
                 )
 
-                connection.send(content: responseData, completion: .contentProcessed({ _ in
-                    connection.cancel()
-                }))
+                let headersData = headers.data(using: .utf8)!
+
+                if httpRequest.method.uppercased() == "HEAD" || rangeResponse.contentLength == 0 {
+                    fileHandle.closeFile()
+                    connection.send(content: headersData, completion: .contentProcessed({ _ in
+                        connection.cancel()
+                    }))
+                    return
+                }
+
+                connection.send(content: headersData, completion: .contentProcessed { error in
+                    guard error == nil else {
+                        fileHandle.closeFile()
+                        connection.cancel()
+                        return
+                    }
+
+                    do {
+                        try fileHandle.seek(toOffset: UInt64(rangeResponse.startOffset))
+                    } catch {
+                        fileHandle.closeFile()
+                        connection.cancel()
+                        return
+                    }
+
+                    var remainingBytes = rangeResponse.contentLength
+
+                    func sendNextChunk() {
+                        guard remainingBytes > 0 else {
+                            fileHandle.closeFile()
+                            connection.cancel()
+                            return
+                        }
+
+                        let chunkSize = 256 * 1024
+                        let toRead = min(remainingBytes, chunkSize)
+
+                        guard let chunkData = LocalMediaServer.readChunk(fileHandle: fileHandle, remainingBytes: toRead, chunkSize: chunkSize), !chunkData.isEmpty else {
+                            fileHandle.closeFile()
+                            connection.cancel()
+                            return
+                        }
+
+                        remainingBytes -= chunkData.count
+
+                        connection.send(content: chunkData, completion: .contentProcessed { sendError in
+                            guard sendError == nil else {
+                                fileHandle.closeFile()
+                                connection.cancel()
+                                return
+                            }
+                            sendNextChunk()
+                        })
+                    }
+
+                    sendNextChunk()
+                })
             } else {
                 let notFound = "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"
                 connection.send(content: notFound.data(using: .utf8), completion: .contentProcessed({ _ in
