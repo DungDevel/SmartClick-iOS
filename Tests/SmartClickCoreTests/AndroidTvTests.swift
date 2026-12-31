@@ -76,6 +76,13 @@ final class AndroidTvTests: XCTestCase {
         XCTAssertTrue(parsed == nil || parsed?.serialized().isEmpty == true)
     }
 
+    func testFramingBufferExcessiveLengthDoesNotCrash() {
+        let buffer = AndroidTvProtobuf.AndroidTvFramingBuffer()
+        buffer.append(Data([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, 0x01]))
+        let msg = buffer.nextMessage()
+        XCTAssertNil(msg)
+    }
+
     func testAndroidTvKeyMapper() {
         XCTAssertEqual(AndroidTvKeyMapper.mapCommand(.power), 26)
         XCTAssertEqual(AndroidTvKeyMapper.mapCommand(.volumeUp), 24)

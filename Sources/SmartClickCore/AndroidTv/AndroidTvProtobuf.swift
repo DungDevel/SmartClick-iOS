@@ -528,7 +528,11 @@ public struct AndroidTvProtobuf {
             guard let len = AndroidTvProtobuf.decodeVarint(from: buffer, offset: &offset) else {
                 return nil
             }
-            let totalNeeded = offset + Int(len)
+            let lenInt = Int(len)
+            guard lenInt >= 0, offset >= 0, offset <= Int.max - lenInt else {
+                return nil
+            }
+            let totalNeeded = offset + lenInt
             guard buffer.count >= totalNeeded else {
                 return nil
             }
