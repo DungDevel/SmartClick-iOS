@@ -3,6 +3,9 @@ import XCTest
 
 final class TvCapabilityTests: XCTestCase {
     func testCapabilities() {
+        XCTAssertTrue(TvCapabilityChecker.supports(protocolType: "philips", intent: .openChannel("VTV1")))
+        XCTAssertFalse(TvCapabilityChecker.supports(protocolType: "philips", intent: .openApp("netflix")))
+        XCTAssertFalse(TvCapabilityChecker.supports(protocolType: "philips", intent: .search("test")))
         XCTAssertTrue(TvCapabilityChecker.supports(protocolType: "samsung", intent: .volumeUp))
         XCTAssertTrue(TvCapabilityChecker.supports(protocolType: "samsung", intent: .openApp("youtube")))
         XCTAssertTrue(TvCapabilityChecker.supports(protocolType: "samsung", intent: .search("test")))

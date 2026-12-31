@@ -112,6 +112,8 @@ struct SettingsView: View {
                                         KeychainHelper.shared.delete(key: "androidtv_cert_sha256")
                                     } else if device.protocolType == "panasonic" {
                                         KeychainHelper.shared.delete(key: "panasonic_psk_\(device.ipAddress)")
+                                    } else if device.protocolType == "philips" {
+                                        // no credentials
                                     }
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
@@ -239,6 +241,7 @@ struct SettingsView: View {
                             Text("Vizio SmartCast").tag("vizio")
                             Text("Android TV").tag("androidtv")
                             Text("Panasonic Viera").tag("panasonic")
+                            Text("Philips JointSpace").tag("philips")
                         }
                         .pickerStyle(.menu)
                         .padding(.horizontal)

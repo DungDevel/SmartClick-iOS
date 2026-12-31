@@ -41,7 +41,8 @@ public struct TvDiscoveryEngine {
         "vizio": 4,
         "androidtv": 5,
         "lg": 6,
-        "panasonic": 7
+        "panasonic": 7,
+        "philips": 8
     ]
 
     public static func selectBestTv(from candidates: [DiscoveredTv]) -> DiscoveredTv? {

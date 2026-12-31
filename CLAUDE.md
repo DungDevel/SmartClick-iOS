@@ -30,5 +30,6 @@ wsl -d Ubuntu -- bash -lc "cd /mnt/e/smartclick/ios/SmartClick && swift test && 
   - Vizio SmartCast: Tích hợp qua API HTTPS (cổng 7345/9000) với xác thực Token/PIN và mở ứng dụng (app/launch). Chưa thử TV thật.
   - Android TV: Đã viết phần lõi điều khiển Remote v2 và giao diện ghép nối/điều khiển; chưa thử trên TV thật.
   - Panasonic Viera (Đời không mã hóa): Đã viết phần lõi NRC, mở app, discovery và tích hợp giao diện; chưa thử trên TV thật.
-  - Tự tìm TV (Discovery): Đã hỗ trợ phát hiện Samsung, Roku, Sony, Vizio, Android TV, Panasonic, LG cùng thứ tự ưu tiên; chưa thử trên TV thật.
+  - Philips JointSpace (Đời cũ v1): Đã viết phần lõi điều khiển, discovery và tích hợp giao diện; chưa thử trên TV thật.
+  - Tự tìm TV (Discovery): Đã hỗ trợ phát hiện Samsung, Roku, Sony, Vizio, Android TV, Panasonic, Philips, LG cùng thứ tự ưu tiên; chưa thử trên TV thật.
 - Trước khi sửa file, xem git log; không hoàn tác các commit sửa tay (đã từng ghi đè cleanQuery và kiểm tra phủ định).

@@ -161,9 +161,10 @@ struct TvDiscoveryView: View {
         async let vizio = probeVizio(ip: ip)
         async let androidTv = probeAndroidTv(ip: ip)
         async let panasonic = probePanasonic(ip: ip)
+        async let philips = probePhilips(ip: ip)
         async let lg = probeLg(ip: ip)
 
-        let results = await [samsung, roku, sony, vizio, androidTv, panasonic, lg].compactMap { $0 }
+        let results = await [samsung, roku, sony, vizio, androidTv, panasonic, philips, lg].compactMap { $0 }
         return TvDiscoveryEngine.selectBestTv(from: results)
     }
 
@@ -246,6 +247,19 @@ struct TvDiscoveryView: View {
             let tvType = PanasonicDiscovery.parseSddXml(xmlString)
             if tvType == .unencrypted {
                 return DiscoveredTv(name: "Panasonic TV", brand: "Panasonic", protocolType: "panasonic", ip: ip)
+            }
+        }
+        return nil
+    }
+
+    private func probePhilips(ip: String) async -> DiscoveredTv? {
+        guard let url = PhilipsMessageBuilder.systemUrl(ip: ip) else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 1.0
+        if let (data, resp) = try? await URLSession.shared.data(for: req),
+           let httpResp = resp as? HTTPURLResponse, (200...299).contains(httpResp.statusCode) {
+            if let info = PhilipsDiscovery.parseSystemResponse(data) {
+                return DiscoveredTv(name: info.name, brand: "Philips", protocolType: "philips", ip: ip)
             }
         }
         return nil

@@ -38,7 +38,7 @@ struct AppsView: View {
     var body: some View {
         NavigationView {
             Group {
-                if tvProtocol == "androidtv" {
+                if tvProtocol == "androidtv" || tvProtocol == "philips" {
                     VStack(spacing: 16) {
                         Image(systemName: "square.grid.2x2")
                             .font(.system(size: 48))
