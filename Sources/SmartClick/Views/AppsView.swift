@@ -9,6 +9,8 @@ struct AppsView: View {
     @ObservedObject var samsungController: SamsungTizenController
     @ObservedObject var lgController: LgWebOsController
     @ObservedObject var rokuController: RokuController
+    @ObservedObject var sonyController: SonyController
+    @ObservedObject var vizioController: VizioController
 
     @State private var apps: [TvAppModel] = []
     @State private var isLoading: Bool = true
@@ -20,8 +22,12 @@ struct AppsView: View {
             if case .connected = samsungController.connectionState { return true }
         } else if tvProtocol == "lg" {
             if case .connected = lgController.connectionState { return true }
-        } else {
+        } else if tvProtocol == "roku" {
             if case .connected = rokuController.connectionState { return true }
+        } else if tvProtocol == "sony" {
+            if case .connected = sonyController.connectionState { return true }
+        } else if tvProtocol == "vizio" {
+            if case .connected = vizioController.connectionState { return true }
         }
         return false
     }
@@ -29,7 +35,7 @@ struct AppsView: View {
     var body: some View {
         NavigationView {
             Group {
-                if tvProtocol == "sony" || tvProtocol == "vizio" || tvProtocol == "androidtv" {
+                if tvProtocol == "androidtv" {
                     VStack(spacing: 16) {
                         Image(systemName: "square.grid.2x2")
                             .font(.system(size: 48))
@@ -138,6 +144,11 @@ struct AppsView: View {
                     filterRokuApps()
                 }
             }
+            .onChange(of: sonyController.installedApps) { _, _ in
+                if tvProtocol == "sony" {
+                    self.apps = sonyController.installedApps
+                }
+            }
             .alert(item: Binding<AlertItem?>(
                 get: { alertMessage.map { AlertItem(message: $0) } },
                 set: { _ in alertMessage = nil }
@@ -152,14 +163,34 @@ struct AppsView: View {
         errorMessage = nil
 
         let allApps = ChannelCatalog.loadChannels()
-        DispatchQueue.main.async {
-            self.isLoading = false
-            if tvProtocol == "lg" {
-                self.filterInstalledApps()
+        Task {
+            if tvProtocol == "sony" {
+                await sonyController.fetchApps()
+                await MainActor.run {
+                    self.apps = sonyController.installedApps
+                    self.isLoading = false
+                }
+            } else if tvProtocol == "vizio" {
+                let vizioApps = allApps.filter { VizioAppCatalog.mapAppId($0.appId) != nil }
+                await MainActor.run {
+                    self.apps = vizioApps
+                    self.isLoading = false
+                }
+            } else if tvProtocol == "lg" {
+                await MainActor.run {
+                    self.filterInstalledApps()
+                    self.isLoading = false
+                }
             } else if tvProtocol == "roku" {
-                self.filterRokuApps()
+                await MainActor.run {
+                    self.filterRokuApps()
+                    self.isLoading = false
+                }
             } else {
-                self.apps = allApps
+                await MainActor.run {
+                    self.apps = allApps
+                    self.isLoading = false
+                }
             }
         }
     }
@@ -191,39 +222,41 @@ struct AppsView: View {
     }
 
     private func launchApp(_ app: TvAppModel) async {
-        let protocolKey = tvProtocol == "samsung" ? "samsung" : (tvProtocol == "lg" ? "lgwebos" : "roku")
-        guard let appId = app.protocolIds[protocolKey] else {
-            alertMessage = localization.localized("channels_app_launch_failed")
-            return
+        let success: Bool
+        if tvProtocol == "samsung" {
+            let protocolKey = "samsung"
+            guard let appId = app.protocolIds[protocolKey] else {
+                alertMessage = localization.localized("channels_app_launch_failed")
+                return
+            }
+            success = await samsungController.launchApp(appId: appId)
+        } else if tvProtocol == "lg" {
+            guard let appId = app.protocolIds["lgwebos"] else {
+                alertMessage = localization.localized("channels_app_launch_failed")
+                return
+            }
+            success = await lgController.launchApp(appId: appId)
+        } else if tvProtocol == "roku" {
+            guard let appId = app.protocolIds["roku"] else {
+                alertMessage = localization.localized("channels_app_launch_failed")
+                return
+            }
+            success = await rokuController.launchApp(appId: appId)
+        } else if tvProtocol == "sony" {
+            let uri = app.protocolIds["sony"] ?? app.name
+            success = await sonyController.launchApp(uri: uri)
+        } else if tvProtocol == "vizio" {
+            success = await vizioController.launchApp(appId: app.appId)
+        } else {
+            success = false
         }
 
-        if tvProtocol == "samsung" {
-            let success = await samsungController.launchApp(appId: appId)
-            if success {
-                alertMessage = localization.localized("channels_app_launch_success")
-                ConnectionLogStore.shared.addLog("Apps: Successfully sent launch command for Samsung app \(app.name) (ID: \(appId))")
-            } else {
-                alertMessage = localization.localized("channels_app_launch_failed")
-                ConnectionLogStore.shared.addLog("Apps: Failed to launch Samsung app \(app.name) (ID: \(appId))")
-            }
-        } else if tvProtocol == "lg" {
-            let success = await lgController.launchApp(appId: appId)
-            if success {
-                alertMessage = localization.localized("channels_app_launch_success")
-                ConnectionLogStore.shared.addLog("Apps: Successfully sent launch command for LG app \(app.name) (ID: \(appId))")
-            } else {
-                alertMessage = localization.localized("channels_app_launch_failed")
-                ConnectionLogStore.shared.addLog("Apps: Failed to launch LG app \(app.name) (ID: \(appId))")
-            }
+        if success {
+            alertMessage = localization.localized("channels_app_launch_success")
+            ConnectionLogStore.shared.addLog("Apps: Successfully sent launch command for app \(app.name)")
         } else {
-            let success = await rokuController.launchApp(appId: appId)
-            if success {
-                alertMessage = localization.localized("channels_app_launch_success")
-                ConnectionLogStore.shared.addLog("Apps: Successfully sent launch command for Roku app \(app.name) (ID: \(appId))")
-            } else {
-                alertMessage = localization.localized("channels_app_launch_failed")
-                ConnectionLogStore.shared.addLog("Apps: Failed to launch Roku app \(app.name) (ID: \(appId))")
-            }
+            alertMessage = localization.localized("channels_app_launch_failed")
+            ConnectionLogStore.shared.addLog("Apps: Failed to launch app \(app.name)")
         }
     }
 }

@@ -67,10 +67,10 @@ struct ContentView: View {
                     }
 
                     Group {
-                        if tvProtocol == "sony" || tvProtocol == "androidtv" {
+                        if tvProtocol == "androidtv" {
                             Text(localization.localized("not_supported"))
                         } else {
-                            AppsView(samsungController: samsungController, lgController: lgController, rokuController: rokuController)
+                            AppsView(samsungController: samsungController, lgController: lgController, rokuController: rokuController, sonyController: sonyController, vizioController: vizioController)
                         }
                     }
                         .tabItem {

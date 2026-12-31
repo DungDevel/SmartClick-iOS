@@ -11,6 +11,7 @@ public class SonyController: ObservableObject, ITvController {
     @Published public var isMuted: Bool = false
     @Published public var powerState: Bool = true
     @Published public var feedbackMessage: String? = nil
+    @Published public var installedApps: [TvAppModel] = []
 
     private var currentIp: String = ""
     private var psk: String = ""
@@ -107,6 +108,65 @@ public class SonyController: ObservableObject, ITvController {
         }
 
         await sendKey(key)
+    }
+
+    public func fetchApps() async {
+        guard let url = URL(string: "http://\(currentIp)/sony/appControl") else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5.0
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !psk.isEmpty {
+            request.setValue(psk, forHTTPHeaderField: "X-Auth-PSK")
+        }
+        request.httpBody = SonyAppMessageBuilder.buildGetApplicationListRequest().data(using: .utf8)
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode),
+               let jsonString = String(data: data, encoding: .utf8) {
+                let rawApps = SonyAppMessageBuilder.parseApplicationList(jsonString: jsonString)
+                let allCatalogApps = ChannelCatalog.loadChannels()
+                let matched = allCatalogApps.filter { catalogApp in
+                    SonyAppMessageBuilder.matchApp(apps: rawApps, targetName: catalogApp.name) != nil ||
+                    (catalogApp.protocolIds["sony"] != nil && rawApps.contains(where: { $0.uri.contains(catalogApp.protocolIds["sony"]!) }))
+                }
+                self.installedApps = matched
+            } else {
+                self.installedApps = []
+            }
+        } catch {
+            self.installedApps = []
+        }
+    }
+
+    public func launchApp(uri: String) async -> Bool {
+        guard let url = URL(string: "http://\(currentIp)/sony/appControl"),
+              let jsonString = SonyAppMessageBuilder.buildSetActiveAppRequest(uri: uri) else {
+            return false
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5.0
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !psk.isEmpty {
+            request.setValue(psk, forHTTPHeaderField: "X-Auth-PSK")
+        }
+        request.httpBody = jsonString.data(using: .utf8)
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+                return false
+            }
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let _ = json["error"] {
+                return false
+            }
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func sendKey(_ key: String) async {

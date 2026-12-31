@@ -111,6 +111,31 @@ public class VizioController: NSObject, ObservableObject, ITvController, URLSess
         await sendKey(codeset: key.codeset, code: key.code)
     }
 
+    public func launchApp(appId: String) async -> Bool {
+        guard let url = URL(string: "https://\(currentIp):\(activePort)/app/launch"),
+              let bodyData = VizioAppCatalog.launchAppBody(forAppId: appId) else {
+            return false
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.timeoutInterval = 10.0
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token = authToken {
+            request.setValue(token, forHTTPHeaderField: "AUTH")
+        }
+        request.httpBody = bodyData
+
+        do {
+            let (data, response) = try await urlSession.data(for: request)
+            if let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) {
+                return VizioMessageBuilder.parseResponseStatus(data)
+            }
+        } catch {
+            return false
+        }
+        return false
+    }
+
     private func sendKey(codeset: Int, code: Int) async {
         guard let url = URL(string: "https://\(currentIp):\(activePort)/key_command/") else { return }
         var request = URLRequest(url: url)
@@ -151,7 +176,6 @@ public class VizioController: NSObject, ObservableObject, ITvController, URLSess
                     let certData = SecCertificateCopyData(cert) as Data
                     let digest = SHA256.hash(data: certData)
                     let hexHash = Data(digest).map { String(format: "%02x", $0) }.joined()
-
                     let storedKey = "vizio_cert_sha256_\(host)"
                     if let savedHash = UserDefaults.standard.string(forKey: storedKey) {
                         if savedHash == hexHash {

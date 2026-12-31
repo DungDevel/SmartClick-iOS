@@ -8,8 +8,17 @@ final class SonyAppTests: XCTestCase {
         XCTAssertTrue(reqList.contains("60"))
 
         let reqLaunch = SonyAppMessageBuilder.buildSetActiveAppRequest(uri: "com.netflix.ninja")
-        XCTAssertTrue(reqLaunch.contains("setActiveApp"))
-        XCTAssertTrue(reqLaunch.contains("com.netflix.ninja"))
+        XCTAssertNotNil(reqLaunch)
+        XCTAssertTrue(reqLaunch!.contains("setActiveApp"))
+        XCTAssertTrue(reqLaunch!.contains("com.netflix.ninja"))
+    }
+
+    func testUriEscapingWithQuotesAndBackslashes() {
+        let uri = "com.app.test?q=\"hello\"\\world"
+        let req = SonyAppMessageBuilder.buildSetActiveAppRequest(uri: uri)
+        XCTAssertNotNil(req)
+        XCTAssertTrue(req!.contains("\\\"hello\\\""))
+        XCTAssertTrue(req!.contains("\\\\world"))
     }
 
     func testParseApplicationList() {

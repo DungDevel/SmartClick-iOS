@@ -14,11 +14,31 @@ public struct SonyAppInfo: Equatable, Sendable {
 
 public struct SonyAppMessageBuilder {
     public static func buildGetApplicationListRequest() -> String {
+        let dict: [String: Any] = [
+            "method": "getApplicationList",
+            "id": 60,
+            "params": [],
+            "version": "1.0"
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: dict),
+           let str = String(data: data, encoding: .utf8) {
+            return str
+        }
         return "{\"method\":\"getApplicationList\",\"id\":60,\"params\":[],\"version\":\"1.0\"}"
     }
 
-    public static func buildSetActiveAppRequest(uri: String) -> String {
-        return "{\"method\":\"setActiveApp\",\"id\":601,\"params\":[{\"uri\":\"\(uri)\"}],\"version\":\"1.0\"}"
+    public static func buildSetActiveAppRequest(uri: String) -> String? {
+        let dict: [String: Any] = [
+            "method": "setActiveApp",
+            "id": 601,
+            "params": [["uri": uri]],
+            "version": "1.0"
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let str = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+        return str
     }
 
     public static func parseApplicationList(jsonString: String) -> [SonyAppInfo] {
