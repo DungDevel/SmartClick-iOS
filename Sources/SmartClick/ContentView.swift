@@ -132,6 +132,7 @@ struct ContentView: View {
         case "samsung": state = samsungController.connectionState
         case "lg": state = lgController.connectionState
         case "sony": state = sonyController.connectionState
+        case "vizio": state = vizioController.connectionState
         default: state = rokuController.connectionState
         }
         if case .error = state { connectActiveDevice() }
