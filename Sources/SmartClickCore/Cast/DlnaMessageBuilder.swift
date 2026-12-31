@@ -8,6 +8,10 @@ public struct DlnaMessageBuilder {
                "ST: urn:schemas-upnp-org:service:AVTransport:1\r\n\r\n"
     }
 
+    public static func quotedSoapAction(_ action: String) -> String {
+        return "\"" + action + "\""
+    }
+
     public static func escapeXml(_ string: String) -> String {
         return string
             .replacingOccurrences(of: "&", with: "&amp;")

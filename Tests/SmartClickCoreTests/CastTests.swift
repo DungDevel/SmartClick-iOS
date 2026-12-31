@@ -23,6 +23,12 @@ final class CastTests: XCTestCase {
         XCTAssertEqual(stop.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#Stop")
     }
 
+    func testQuotedSoapAction() {
+        let action = "urn:schemas-upnp-org:service:AVTransport:1#Play"
+        let quoted = DlnaMessageBuilder.quotedSoapAction(action)
+        XCTAssertEqual(quoted, "\"urn:schemas-upnp-org:service:AVTransport:1#Play\"")
+    }
+
     func testSearchMessage() {
         let search = DlnaMessageBuilder.searchMessage(tvIp: "192.168.1.100")
         XCTAssertTrue(search.contains("HOST: 192.168.1.100:1900"))

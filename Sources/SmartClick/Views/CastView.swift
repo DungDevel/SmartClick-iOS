@@ -57,8 +57,10 @@ struct CastView: View {
             }
             #endif
             .onChange(of: scenePhase) { newPhase in
-                if newPhase != .active {
-                    cleanupAndStop()
+                if newPhase == .background {
+                    LocalMediaServer.shared.stopServer()
+                    isCasting = false
+                    isSending = false
                 }
             }
         }
@@ -185,7 +187,9 @@ struct CastView: View {
 
     #if canImport(PhotosUI)
     private func handleNewItemSelection(_ newItem: PhotosPickerItem?) {
-        cleanupAndStop()
+        // Chỉ xóa file tạm khi người dùng chọn ảnh khác
+        LocalMediaServer.shared.stopServer()
+        deleteTempFile()
         errorMessage = nil
         statusMessage = nil
 
@@ -293,7 +297,6 @@ struct CastView: View {
                 await MainActor.run {
                     self.isSending = false
                     self.errorMessage = localization.localized("cast_error_no_lan")
-                    self.deleteTempFile()
                 }
                 return
             }
@@ -310,28 +313,24 @@ struct CastView: View {
                 await MainActor.run {
                     self.isSending = false
                     self.errorMessage = localization.localized("cast_error_no_lan")
-                    self.deleteTempFile()
                 }
             } catch DlnaCaster.CastError.deviceNotFound {
                 LocalMediaServer.shared.stopServer()
                 await MainActor.run {
                     self.isSending = false
                     self.errorMessage = localization.localized("cast_error_device_not_found")
-                    self.deleteTempFile()
                 }
             } catch DlnaCaster.CastError.deviceRejected {
                 LocalMediaServer.shared.stopServer()
                 await MainActor.run {
                     self.isSending = false
                     self.errorMessage = localization.localized("cast_error_device_rejected")
-                    self.deleteTempFile()
                 }
             } catch {
                 LocalMediaServer.shared.stopServer()
                 await MainActor.run {
                     self.isSending = false
                     self.errorMessage = localization.localized("cast_error_network")
-                    self.deleteTempFile()
                 }
             }
         }
@@ -346,15 +345,11 @@ struct CastView: View {
                 await DlnaCaster.shared.stop(tvIp: ip, brand: brand)
             }
         }
-        cleanupAndStop()
-        statusMessage = localization.localized("cast_state_idle")
-    }
-
-    private func cleanupAndStop() {
+        // Không xóa file tạm khi bấm Dừng; chỉ tắt server
         LocalMediaServer.shared.stopServer()
-        deleteTempFile()
         isCasting = false
         isSending = false
+        statusMessage = localization.localized("cast_state_idle")
     }
 
     private func deleteTempFile() {

@@ -113,11 +113,11 @@ public final class DlnaCaster: @unchecked Sendable {
                 let searchData = searchMsg.data(using: .utf8) ?? Data()
 
                 _ = searchData.withUnsafeBytes { ptr in
-                    sendto(sockfd, ptr.baseAddress, searchData.count, 0,
-                           withUnsafePointer(to: &destAddr) {
-                               $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { $0 }
-                           },
-                           socklen_t(MemoryLayout<sockaddr_in>.size))
+                    withUnsafePointer(to: &destAddr) { destPtr in
+                        destPtr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockAddrPtr in
+                            sendto(sockfd, ptr.baseAddress, searchData.count, 0, sockAddrPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
+                        }
+                    }
                 }
 
                 let startTime = Date()
@@ -128,11 +128,13 @@ public final class DlnaCaster: @unchecked Sendable {
                     var srcLen = socklen_t(MemoryLayout<sockaddr_in>.size)
                     var buffer = [CChar](repeating: 0, count: 2048)
 
-                    let bytesRead = recvfrom(sockfd, &buffer, buffer.count - 1, 0,
-                                             withUnsafeMutablePointer(to: &srcAddr) {
-                                                 $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { $0 }
-                                             },
-                                             &srcLen)
+                    let bytesRead = withUnsafeMutablePointer(to: &srcAddr) { srcPtr in
+                        srcPtr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockAddrPtr in
+                            buffer.withUnsafeMutableBytes { bufPtr in
+                                recvfrom(sockfd, bufPtr.baseAddress, bufPtr.count - 1, 0, sockAddrPtr, &srcLen)
+                            }
+                        }
+                    }
 
                     if bytesRead > 0 {
                         var srcIpCStr = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
@@ -197,7 +199,7 @@ public final class DlnaCaster: @unchecked Sendable {
         var setRequest = URLRequest(url: url)
         setRequest.httpMethod = "POST"
         setRequest.timeoutInterval = 5.0
-        setRequest.setValue(#""\(setUriSoap.soapAction)""#, forHTTPHeaderField: "SOAPAction")
+        setRequest.setValue(DlnaMessageBuilder.quotedSoapAction(setUriSoap.soapAction), forHTTPHeaderField: "SOAPAction")
         setRequest.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
         setRequest.httpBody = setUriSoap.body.data(using: .utf8)
 
@@ -205,17 +207,14 @@ public final class DlnaCaster: @unchecked Sendable {
         let setCode = (setResp as? HTTPURLResponse)?.statusCode ?? 0
         ConnectionLogStore.shared.addLog("DlnaCaster: SetAVTransportURI HTTP \(setCode)")
         guard setCode == 200 else {
-            if setCode == 401 || setCode == 403 {
-                throw CastError.deviceRejected
-            }
-            throw CastError.networkError
+            throw CastError.deviceRejected
         }
 
         let playSoap = DlnaMessageBuilder.playSoap()
         var playRequest = URLRequest(url: url)
         playRequest.httpMethod = "POST"
         playRequest.timeoutInterval = 5.0
-        playRequest.setValue(#""\(playSoap.soapAction)""#, forHTTPHeaderField: "SOAPAction")
+        playRequest.setValue(DlnaMessageBuilder.quotedSoapAction(playSoap.soapAction), forHTTPHeaderField: "SOAPAction")
         playRequest.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
         playRequest.httpBody = playSoap.body.data(using: .utf8)
 
@@ -223,10 +222,7 @@ public final class DlnaCaster: @unchecked Sendable {
         let playCode = (playResp as? HTTPURLResponse)?.statusCode ?? 0
         ConnectionLogStore.shared.addLog("DlnaCaster: Play HTTP \(playCode)")
         guard playCode == 200 else {
-            if playCode == 401 || playCode == 403 {
-                throw CastError.deviceRejected
-            }
-            throw CastError.networkError
+            throw CastError.deviceRejected
         }
     }
 
@@ -236,7 +232,7 @@ public final class DlnaCaster: @unchecked Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 5.0
-        request.setValue(#""\(stopSoap.soapAction)""#, forHTTPHeaderField: "SOAPAction")
+        request.setValue(DlnaMessageBuilder.quotedSoapAction(stopSoap.soapAction), forHTTPHeaderField: "SOAPAction")
         request.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
         request.httpBody = stopSoap.body.data(using: .utf8)
 
@@ -259,7 +255,7 @@ public final class DlnaCaster: @unchecked Sendable {
                 #if os(Linux)
                 let validName = (name == "en0" || name.hasPrefix("eth") || name.hasPrefix("enp"))
                 #else
-                let validName = (name == "en0" || name.hasPrefix("en") || name.hasPrefix("pdp_ip"))
+                let validName = (name == "en0")
                 #endif
                 if validName {
                     var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
