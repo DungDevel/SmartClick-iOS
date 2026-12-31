@@ -509,7 +509,7 @@ public struct AndroidTvProtobuf {
         }
     }
 
-    private static func encodeTag(fieldNumber: Int, wireType: Int) -> Data {
+    static func encodeTag(fieldNumber: Int, wireType: Int) -> Data {
         let val = UInt64((fieldNumber << 3) | wireType)
         return encodeVarint(val)
     }
