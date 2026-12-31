@@ -68,30 +68,45 @@ struct ManualIpInputView: View {
 
             Spacer()
 
-            Button(action: {
-                ipAddress = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-                let store = TvDeviceStore.shared
-                let trimmedName = tvNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
-                let finalName = trimmedName.isEmpty ? "\(selectedBrand.uppercased()) TV" : trimmedName
-                let newDevice = SavedTvDevice(name: finalName, ipAddress: ipAddress, protocolType: selectedBrand, isActive: true)
-                try? store.addDevice(newDevice)
-                if selectedBrand == "sony" && !pskKey.isEmpty {
-                    KeychainHelper.shared.save(key: "sony_psk_\(ipAddress)", value: pskKey)
+            if selectedBrand == "androidtv" {
+                NavigationLink(destination: AndroidTvPairingView(initialIp: ipAddress)) {
+                    Text(localization.localized("pair_button"))
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(TvIpValidator.isValidLocalIp(ipAddress) ? Color.accentColor : Color.gray)
+                        .foregroundColor(.white)
+                        .cornerRadius(14)
+                        .padding(.horizontal, 24)
                 }
-                UserDefaults.standard.set(selectedBrand, forKey: "tvProtocol")
-                onFinish()
-            }) {
-                Text(localization.localized("get_started"))
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(isValidInput ? Color.accentColor : Color.gray)
-                    .foregroundColor(.white)
-                    .cornerRadius(14)
-                    .padding(.horizontal, 24)
+                .disabled(!TvIpValidator.isValidLocalIp(ipAddress))
+                .padding(.bottom, 30)
+            } else {
+                Button(action: {
+                    ipAddress = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let store = TvDeviceStore.shared
+                    let trimmedName = tvNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let finalName = trimmedName.isEmpty ? "\(selectedBrand.uppercased()) TV" : trimmedName
+                    let newDevice = SavedTvDevice(name: finalName, ipAddress: ipAddress, protocolType: selectedBrand, isActive: true)
+                    try? store.addDevice(newDevice)
+                    if selectedBrand == "sony" && !pskKey.isEmpty {
+                        KeychainHelper.shared.save(key: "sony_psk_\(ipAddress)", value: pskKey)
+                    }
+                    UserDefaults.standard.set(selectedBrand, forKey: "tvProtocol")
+                    onFinish()
+                }) {
+                    Text(localization.localized("get_started"))
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(isValidInput ? Color.accentColor : Color.gray)
+                        .foregroundColor(.white)
+                        .cornerRadius(14)
+                        .padding(.horizontal, 24)
+                }
+                .disabled(!isValidInput)
+                .padding(.bottom, 30)
             }
-            .disabled(!isValidInput)
-            .padding(.bottom, 30)
         }
     }
 }

@@ -6,9 +6,13 @@ struct AndroidTvPairingView: View {
     @ObservedObject var localization = LocalizationManager.shared
     @StateObject private var session = AndroidTvPairingSession()
 
-    @State private var ipAddress: String = ""
+    @State private var ipAddress: String
     @State private var pinCode: String = ""
-    
+
+    public init(initialIp: String = "") {
+        _ipAddress = State(initialValue: initialIp)
+    }
+
     private var canStart: Bool {
         switch session.pairingState {
         case .idle, .failed, .success: return true

@@ -255,6 +255,20 @@ public class AndroidTvPairingSession: ObservableObject {
             feedbackMessage = "Pairing successful!"
             ConnectionLogStore.shared.addLog("AndroidTV: Pairing successful")
             KeychainHelper.shared.delete(key: "androidtv_cert_sha256_\(currentIp)")
+            KeychainHelper.shared.delete(key: "androidtv_cert_sha256")
+
+            let store = TvDeviceStore.shared
+            if let old = store.devices.first(where: { $0.ipAddress == currentIp }) {
+                _ = try? store.removeDevice(id: old.id)
+            }
+            do {
+                try store.addDevice(SavedTvDevice(name: "Android TV", ipAddress: currentIp, protocolType: "androidtv", isActive: true))
+            } catch {
+                pairingState = .failed("Free plan: remove the old TV first")
+                feedbackMessage = "Free plan: remove the old TV first"
+                return
+            }
+            UserDefaults.standard.set("androidtv", forKey: "tvProtocol")
             
 
         } catch {

@@ -107,6 +107,9 @@ struct SettingsView: View {
                                     } else if device.protocolType == "vizio" {
                                         KeychainHelper.shared.delete(key: "vizio_auth_token_\(device.ipAddress)")
                                         UserDefaults.standard.removeObject(forKey: "vizio_cert_sha256_\(device.ipAddress)")
+                                    } else if device.protocolType == "androidtv" {
+                                        KeychainHelper.shared.delete(key: "androidtv_cert_sha256_\(device.ipAddress)")
+                                        KeychainHelper.shared.delete(key: "androidtv_cert_sha256")
                                     }
                                     _ = try? deviceStore.removeDevice(id: device.id)
                                     if let newActive = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first {
@@ -123,18 +126,6 @@ struct SettingsView: View {
                 Section(header: Text(localization.localized("my_tv_channels"))) {
                     NavigationLink(destination: TvChannelsView()) {
                         Label(localization.localized("my_tv_channels"), systemImage: "tv")
-                    }
-                }
-
-                Section(header: Text(localization.localized("android_tv_pairing_title"))) {
-                    NavigationLink(destination: AndroidTvPairingView()) {
-                        Label(localization.localized("android_tv_pairing_title"), systemImage: "tv.badge.wifi")
-                    }
-                }
-
-                Section(header: Text(localization.localized("vizio_pairing_title"))) {
-                    NavigationLink(destination: VizioPairingView()) {
-                        Label(localization.localized("vizio_pairing_title"), systemImage: "tv.badge.wifi")
                     }
                 }
 
@@ -217,72 +208,92 @@ struct SettingsView: View {
                 PaywallView(isPremium: $deviceStore.isPremium)
             }
             .sheet(isPresented: $showAddTvSheet) {
-                VStack(spacing: 20) {
-                    Text(localization.localized("add_tv"))
-                        .font(.title3.bold())
-                    TextField(localization.localized("tv_name_hint"), text: $newTvName)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .padding(.horizontal)
-                    TextField(localization.localized("manual_ip_hint"), text: $newTvIp)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .keyboardType(.numbersAndPunctuation)
-                        .padding(.horizontal)
-                    Picker(localization.localized("select_tv_brand"), selection: $newTvProtocol) {
-                        Text("Samsung Tizen").tag("samsung")
-                        Text("LG webOS").tag("lg")
-                        Text("Roku").tag("roku")
-                        Text("Sony Bravia").tag("sony")
-                    }
-                    .pickerStyle(SegmentedPickerStyle())
-                    .padding(.horizontal)
-
-                    if newTvProtocol == "sony" {
-                        SecureField(localization.localized("psk_hint"), text: $newTvPsk)
+                NavigationView {
+                    VStack(spacing: 20) {
+                        Text(localization.localized("add_tv"))
+                            .font(.title3.bold())
+                        TextField(localization.localized("tv_name_hint"), text: $newTvName)
                             .textFieldStyle(RoundedBorderTextFieldStyle())
                             .padding(.horizontal)
-                    }
-
-                    Button(action: { showDiscovery = true }) {
-                        HStack {
-                            Image(systemName: "magnifyingglass")
-                            Text(localization.localized("scanning_network"))
+                        TextField(localization.localized("manual_ip_hint"), text: $newTvIp)
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .keyboardType(.numbersAndPunctuation)
+                            .padding(.horizontal)
+                        Picker(localization.localized("select_tv_brand"), selection: $newTvProtocol) {
+                            Text("Samsung Tizen").tag("samsung")
+                            Text("LG webOS").tag("lg")
+                            Text("Roku").tag("roku")
+                            Text("Sony Bravia").tag("sony")
+                            Text("Vizio SmartCast").tag("vizio")
+                            Text("Android TV").tag("androidtv")
                         }
-                        .font(.subheadline.bold())
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(Color.secondary.opacity(0.15))
-                        .cornerRadius(10)
-                    }
-                    .sheet(isPresented: $showDiscovery) {
-                        TvDiscoveryView(selectedIp: $newTvIp, selectedProtocol: $newTvProtocol)
-                    }
+                        .pickerStyle(SegmentedPickerStyle())
+                        .padding(.horizontal)
 
-                    Button(localization.localized("ok_btn")) {
-                        let trimmedIp = newTvIp.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard TvIpValidator.isValidLocalIp(trimmedIp) else { return }
-                        let trimmedName = newTvName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let finalName = trimmedName.isEmpty ? "\(newTvProtocol.uppercased()) TV" : trimmedName
-                        let newDev = SavedTvDevice(name: finalName, ipAddress: trimmedIp, protocolType: newTvProtocol, isActive: true)
-                        try? deviceStore.addDevice(newDev)
-                        if newTvProtocol == "sony" && !newTvPsk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            KeychainHelper.shared.save(key: "sony_psk_\(trimmedIp)", value: newTvPsk)
+                        if newTvProtocol == "sony" {
+                            SecureField(localization.localized("psk_hint"), text: $newTvPsk)
+                                .textFieldStyle(RoundedBorderTextFieldStyle())
+                                .padding(.horizontal)
+                        } else if newTvProtocol == "androidtv" {
+                            NavigationLink(destination: AndroidTvPairingView(initialIp: newTvIp)) {
+                                Text(localization.localized("pair_button"))
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity)
+                                    .padding()
+                                    .background(TvIpValidator.isValidLocalIp(newTvIp) ? Color.accentColor : Color.gray)
+                                    .foregroundColor(.white)
+                                    .cornerRadius(10)
+                            }
+                            .disabled(!TvIpValidator.isValidLocalIp(newTvIp))
+                            .padding(.horizontal)
                         }
-                        tvProtocol = newTvProtocol
-                        newTvName = ""
-                        newTvIp = ""
-                        newTvPsk = ""
-                        showAddTvSheet = false
+
+                        Button(action: { showDiscovery = true }) {
+                            HStack {
+                                Image(systemName: "magnifyingglass")
+                                Text(localization.localized("scanning_network"))
+                            }
+                            .font(.subheadline.bold())
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Color.secondary.opacity(0.15))
+                            .cornerRadius(10)
+                        }
+                        .sheet(isPresented: $showDiscovery) {
+                            TvDiscoveryView(selectedIp: $newTvIp, selectedProtocol: $newTvProtocol)
+                        }
+
+                        if newTvProtocol != "androidtv" {
+                            Button(localization.localized("ok_btn")) {
+                                let trimmedIp = newTvIp.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard TvIpValidator.isValidLocalIp(trimmedIp) else { return }
+                                let trimmedName = newTvName.trimmingCharacters(in: .whitespacesAndNewlines)
+                                let finalName = trimmedName.isEmpty ? "\(newTvProtocol.uppercased()) TV" : trimmedName
+                                let newDev = SavedTvDevice(name: finalName, ipAddress: trimmedIp, protocolType: newTvProtocol, isActive: true)
+                                try? deviceStore.addDevice(newDev)
+                                if newTvProtocol == "sony" && !newTvPsk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    KeychainHelper.shared.save(key: "sony_psk_\(trimmedIp)", value: newTvPsk)
+                                }
+                                tvProtocol = newTvProtocol
+                                newTvName = ""
+                                newTvIp = ""
+                                newTvPsk = ""
+                                showAddTvSheet = false
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!TvIpValidator.isValidLocalIp(newTvIp) || (newTvProtocol == "sony" && newTvPsk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                            .padding()
+                        }
+
+                        Button(localization.localized("cancel")) {
+                            showAddTvSheet = false
+                        }
+                        .foregroundColor(.secondary)
+
+                        Spacer()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!TvIpValidator.isValidLocalIp(newTvIp) || (newTvProtocol == "sony" && newTvPsk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                     .padding()
-
-                    Button(localization.localized("cancel")) {
-                        showAddTvSheet = false
-                    }
-                    .foregroundColor(.secondary)
                 }
-                .padding()
             }
             .alert(localization.localized("device_management"), isPresented: $showRenameAlert) {
                 TextField(localization.localized("tv_name_hint"), text: $renameText)
