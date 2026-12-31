@@ -509,5 +509,9 @@
   "android_tv_pairing_title": "Android TV Pairing (Experimental)",
   "android_tv_pairing_desc": "Enter your Android TV IP address and the 6-character PIN displayed on the screen.",
   "enter_pin_prompt": "Enter 6-character PIN",
-  "pair_button": "Start Pairing"
+  "pair_button": "Start Pairing",
+  "vizio_pairing_title": "Vizio Pairing (Experimental)",
+  "vizio_pairing_desc": "Enter your Vizio TV IP address and the PIN displayed on the screen.",
+  "pair_button": "Start Pairing",
+  "enter_pin_prompt": "Enter PIN"
 }

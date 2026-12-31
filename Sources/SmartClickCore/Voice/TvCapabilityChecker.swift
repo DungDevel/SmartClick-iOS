@@ -9,7 +9,7 @@ public struct TvCapabilityChecker {
         case .openApp, .openAppAndSearch, .search:
             return proto == "samsung" || proto == "lg" || proto == "roku"
         case .openChannel:
-            return proto == "samsung" || proto == "roku" || proto == "sony" || proto == "lg"
+            return proto == "samsung" || proto == "roku" || proto == "sony" || proto == "lg" || proto == "vizio"
         case .unknown:
             return false
         }

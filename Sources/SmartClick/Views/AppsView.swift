@@ -29,7 +29,15 @@ struct AppsView: View {
     var body: some View {
         NavigationView {
             Group {
-                if !isConnected {
+                if tvProtocol == "sony" || tvProtocol == "vizio" {
+                    VStack(spacing: 16) {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 48))
+                            .foregroundColor(.secondary)
+                        Text(localization.localized("not_supported"))
+                            .font(.headline)
+                    }
+                } else if !isConnected {
                     VStack(spacing: 16) {
                         Image(systemName: "tv.slash")
                             .font(.system(size: 48))

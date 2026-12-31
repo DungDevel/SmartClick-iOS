@@ -493,5 +493,7 @@
   "android_tv_pairing_title": "Ghép nối Android TV (thử nghiệm)",
   "android_tv_pairing_desc": "Nhập địa chỉ IP Android TV và mã PIN 6 ký tự hiển thị trên màn hình.",
   "enter_pin_prompt": "Nhập mã PIN 6 ký tự",
-  "pair_button": "Bắt đầu ghép nối"
+  "pair_button": "Bắt đầu ghép nối",
+  "vizio_pairing_title": "Ghép nối Vizio TV (thử nghiệm)",
+  "vizio_pairing_desc": "Nhập địa chỉ IP Vizio TV và mã PIN hiển thị trên màn hình."
 }
