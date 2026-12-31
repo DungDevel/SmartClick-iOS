@@ -9,7 +9,10 @@ struct AndroidTvPairingView: View {
     @State private var ipAddress: String
     @State private var pinCode: String = ""
 
-    public init(initialIp: String = "") {
+    private var onPaired: (() -> Void)?
+
+    public init(initialIp: String = "", onPaired: (() -> Void)? = nil) {
+        self.onPaired = onPaired
         _ipAddress = State(initialValue: initialIp)
     }
 
@@ -97,6 +100,9 @@ struct AndroidTvPairingView: View {
             }
         }
         .navigationTitle(localization.localized("android_tv_pairing_title"))
+        .onChange(of: session.pairingState) { _, state in
+            if state == .success { onPaired?() }
+        }
     }
 }
 #endif

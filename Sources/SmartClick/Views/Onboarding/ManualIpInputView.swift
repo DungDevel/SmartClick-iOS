@@ -69,7 +69,7 @@ struct ManualIpInputView: View {
             Spacer()
 
             if selectedBrand == "androidtv" {
-                NavigationLink(destination: AndroidTvPairingView(initialIp: ipAddress)) {
+                NavigationLink(destination: AndroidTvPairingView(initialIp: ipAddress, onPaired: onFinish)) {
                     Text(localization.localized("pair_button"))
                         .font(.headline)
                         .frame(maxWidth: .infinity)

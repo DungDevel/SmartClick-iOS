@@ -129,6 +129,18 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(header: Text(localization.localized("android_tv_pairing_title"))) {
+                    NavigationLink(destination: AndroidTvPairingView()) {
+                        Label(localization.localized("android_tv_pairing_title"), systemImage: "tv.badge.wifi")
+                    }
+                }
+
+                Section(header: Text(localization.localized("vizio_pairing_title"))) {
+                    NavigationLink(destination: VizioPairingView()) {
+                        Label(localization.localized("vizio_pairing_title"), systemImage: "tv.badge.wifi")
+                    }
+                }
+
                 Section(header: Text(localization.localized("connection_logs"))) {
                     NavigationLink(destination: ConnectionLogsView()) {
                         Label(localization.localized("connection_logs"), systemImage: "list.bullet.rectangle")
@@ -235,7 +247,7 @@ struct SettingsView: View {
                                 .textFieldStyle(RoundedBorderTextFieldStyle())
                                 .padding(.horizontal)
                         } else if newTvProtocol == "androidtv" {
-                            NavigationLink(destination: AndroidTvPairingView(initialIp: newTvIp)) {
+                            NavigationLink(destination: AndroidTvPairingView(initialIp: newTvIp, onPaired: { showAddTvSheet = false })) {
                                 Text(localization.localized("pair_button"))
                                     .font(.headline)
                                     .frame(maxWidth: .infinity)

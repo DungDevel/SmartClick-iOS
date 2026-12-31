@@ -231,6 +231,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         if controller is RokuController { return "roku" }
         if controller is SonyController { return "sony" }
         if controller is VizioController { return "vizio" }
+        if controller is AndroidTvController { return "androidtv" }
         return "samsung"
     }
 

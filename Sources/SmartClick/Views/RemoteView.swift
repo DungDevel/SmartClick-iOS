@@ -123,6 +123,8 @@ struct RemoteView<T: ITvController>: View {
             return RokuKeyMapper.mapCommand(command) != nil
         } else if tvProtocol == "sony" {
             return SonyKeyMapper.mapCommand(command) != nil
+        } else if tvProtocol == "androidtv" {
+            return AndroidTvKeyMapper.mapCommand(command) != nil
         }
         return false
     }
