@@ -131,6 +131,9 @@ struct AppsView: View {
                 }
             }
             .navigationTitle(localization.localized("tab_channels"))
+            .onChange(of: isConnected) { _, connected in
+                if connected && tvProtocol == "sony" { loadApps() }
+            }
             .onAppear {
                 loadApps()
             }
@@ -166,6 +169,7 @@ struct AppsView: View {
         Task {
             if tvProtocol == "sony" {
                 await sonyController.fetchApps()
+                await MainActor.run { self.errorMessage = sonyController.appListError }
                 await MainActor.run {
                     self.apps = sonyController.installedApps
                     self.isLoading = false
@@ -243,7 +247,10 @@ struct AppsView: View {
             }
             success = await rokuController.launchApp(appId: appId)
         } else if tvProtocol == "sony" {
-            let uri = app.protocolIds["sony"] ?? app.name
+            guard let uri = sonyController.appUri(for: app) else {
+                alertMessage = localization.localized("channels_app_launch_failed")
+                return
+            }
             success = await sonyController.launchApp(uri: uri)
         } else if tvProtocol == "vizio" {
             success = await vizioController.launchApp(appId: app.appId)

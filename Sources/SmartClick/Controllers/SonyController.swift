@@ -12,6 +12,8 @@ public class SonyController: ObservableObject, ITvController {
     @Published public var powerState: Bool = true
     @Published public var feedbackMessage: String? = nil
     @Published public var installedApps: [TvAppModel] = []
+    @Published public var appListError: String? = nil
+    private var tvApps: [SonyAppInfo] = []
 
     private var currentIp: String = ""
     private var psk: String = ""
@@ -110,7 +112,12 @@ public class SonyController: ObservableObject, ITvController {
         await sendKey(key)
     }
 
+    public func appUri(for app: TvAppModel) -> String? {
+        SonyAppMessageBuilder.matchApp(apps: tvApps, targetName: app.name)?.uri
+    }
+
     public func fetchApps() async {
+        appListError = nil; installedApps = []; tvApps = []
         guard let url = URL(string: "http://\(currentIp)/sony/appControl") else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -126,6 +133,10 @@ public class SonyController: ObservableObject, ITvController {
             if let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode),
                let jsonString = String(data: data, encoding: .utf8) {
                 let rawApps = SonyAppMessageBuilder.parseApplicationList(jsonString: jsonString)
+                self.tvApps = rawApps
+                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["error"] != nil {
+                    self.appListError = "Sony API error"
+                }
                 let allCatalogApps = ChannelCatalog.loadChannels()
                 let matched = allCatalogApps.filter { catalogApp in
                     SonyAppMessageBuilder.matchApp(apps: rawApps, targetName: catalogApp.name) != nil ||
@@ -133,10 +144,10 @@ public class SonyController: ObservableObject, ITvController {
                 }
                 self.installedApps = matched
             } else {
-                self.installedApps = []
+                self.installedApps = []; self.appListError = "Sony appControl request failed"
             }
         } catch {
-            self.installedApps = []
+            self.installedApps = []; self.appListError = "Sony appControl request failed"
         }
     }
 
