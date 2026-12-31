@@ -1,11 +1,10 @@
 import Foundation
 
 public struct DlnaMessageBuilder {
-    public static func searchMessage() -> String {
+    public static func searchMessage(tvIp: String) -> String {
         return "M-SEARCH * HTTP/1.1\r\n" +
-               "HOST: 239.255.255.250:1900\r\n" +
+               "HOST: \(tvIp):1900\r\n" +
                "MAN: \"ssdp:discover\"\r\n" +
-               "MX: 3\r\n" +
                "ST: urn:schemas-upnp-org:service:AVTransport:1\r\n\r\n"
     }
 
@@ -25,7 +24,7 @@ public struct DlnaMessageBuilder {
           <item id="1" parentID="0" restricted="1">
             <dc:title>SmartClick Image</dc:title>
             <upnp:class>object.item.imageItem.photo</upnp:class>
-            <res protocolInfo="http-get:*:image/jpeg:*">\(mediaUrl)</res>
+            <res protocolInfo="http-get:*:image/jpeg:*">\(escapedUrl)</res>
           </item>
         </DIDL-Lite>
         """)

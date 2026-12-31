@@ -9,11 +9,25 @@ final class CastTests: XCTestCase {
         XCTAssertFalse(soap.body.contains("&type"))
         XCTAssertEqual(soap.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI")
 
+        if let rangeStart = soap.body.range(of: "<CurrentURIMetaData>"),
+           let rangeEnd = soap.body.range(of: "</CurrentURIMetaData>") {
+            let didlEscaped = String(soap.body[rangeStart.upperBound..<rangeEnd.lowerBound])
+            let didlUnescaped = didlEscaped.replacingOccurrences(of: "&amp;", with: "&")
+            XCTAssertTrue(didlUnescaped.contains("&amp;"))
+        }
+
         let play = DlnaMessageBuilder.playSoap()
         XCTAssertEqual(play.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#Play")
 
         let stop = DlnaMessageBuilder.stopSoap()
         XCTAssertEqual(stop.soapAction, "urn:schemas-upnp-org:service:AVTransport:1#Stop")
+    }
+
+    func testSearchMessage() {
+        let search = DlnaMessageBuilder.searchMessage(tvIp: "192.168.1.100")
+        XCTAssertTrue(search.contains("HOST: 192.168.1.100:1900"))
+        XCTAssertFalse(search.contains("MX:"))
+        XCTAssertTrue(search.contains("MAN: \"ssdp:discover\""))
     }
 
     func testDlnaDescriptionParser() {
