@@ -68,7 +68,16 @@ struct ManualIpInputView: View {
 
             Spacer()
 
-            if selectedBrand == "androidtv" {
+            if selectedBrand == "vizio" {
+NavigationLink(destination: VizioPairingView(initialIp: ipAddress, onPaired: onFinish)) {
+    Text(localization.localized("pair_button")).font(.headline).frame(maxWidth: .infinity).padding()
+        .background(TvIpValidator.isValidLocalIp(ipAddress) ? Color.accentColor : Color.gray)
+        .foregroundColor(.white).cornerRadius(10)
+}
+.disabled(!TvIpValidator.isValidLocalIp(ipAddress))
+.padding(.horizontal)
+.padding(.bottom, 30)
+            } else if selectedBrand == "androidtv" {
                 NavigationLink(destination: AndroidTvPairingView(initialIp: ipAddress, onPaired: onFinish)) {
                     Text(localization.localized("pair_button"))
                         .font(.headline)

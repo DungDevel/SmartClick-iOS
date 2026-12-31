@@ -6,7 +6,13 @@ struct VizioPairingView: View {
     @ObservedObject var localization = LocalizationManager.shared
     @StateObject private var session = VizioPairingSession()
 
-    @State private var ipAddress: String = ""
+    @State private var ipAddress: String
+    private var onPaired: (() -> Void)?
+
+    init(initialIp: String = "", onPaired: (() -> Void)? = nil) {
+        _ipAddress = State(initialValue: initialIp)
+        self.onPaired = onPaired
+    }
     @State private var pinCode: String = ""
 
     private var canStart: Bool {
@@ -93,6 +99,12 @@ struct VizioPairingView: View {
             }
         }
         .navigationTitle(localization.localized("vizio_pairing_title"))
+        .onChange(of: session.pairingState) { _, state in
+            if state == .success {
+                UserDefaults.standard.set("vizio", forKey: "tvProtocol")
+                onPaired?()
+            }
+        }
     }
 }
 #endif

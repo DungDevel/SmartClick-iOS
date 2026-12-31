@@ -23,9 +23,12 @@ struct OnboardingContainerView: View {
                         .tag(1)
                     BrandSelectionView(selectedBrand: $selectedBrand, onNext: { step = 3 })
                         .tag(2)
+                    NavigationView {
                     ManualIpInputView(ipAddress: $ipAddress, selectedBrand: $selectedBrand, onFinish: {
                         isOnboardingCompleted = true
                     })
+                    }
+                    .navigationViewStyle(.stack)
                     .tag(3)
                 }
                 .tabViewStyle(PageTabViewStyle())

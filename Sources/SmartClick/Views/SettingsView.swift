@@ -246,6 +246,14 @@ struct SettingsView: View {
                             SecureField(localization.localized("psk_hint"), text: $newTvPsk)
                                 .textFieldStyle(RoundedBorderTextFieldStyle())
                                 .padding(.horizontal)
+                        } else if newTvProtocol == "vizio" {
+NavigationLink(destination: VizioPairingView(initialIp: newTvIp, onPaired: { showAddTvSheet = false })) {
+    Text(localization.localized("pair_button")).font(.headline).frame(maxWidth: .infinity).padding()
+        .background(TvIpValidator.isValidLocalIp(newTvIp) ? Color.accentColor : Color.gray)
+        .foregroundColor(.white).cornerRadius(10)
+}
+.disabled(!TvIpValidator.isValidLocalIp(newTvIp))
+.padding(.horizontal)
                         } else if newTvProtocol == "androidtv" {
                             NavigationLink(destination: AndroidTvPairingView(initialIp: newTvIp, onPaired: { showAddTvSheet = false })) {
                                 Text(localization.localized("pair_button"))
@@ -275,7 +283,7 @@ struct SettingsView: View {
                             TvDiscoveryView(selectedIp: $newTvIp, selectedProtocol: $newTvProtocol)
                         }
 
-                        if newTvProtocol != "androidtv" {
+                        if newTvProtocol != "androidtv" && newTvProtocol != "vizio" {
                             Button(localization.localized("ok_btn")) {
                                 let trimmedIp = newTvIp.trimmingCharacters(in: .whitespacesAndNewlines)
                                 guard TvIpValidator.isValidLocalIp(trimmedIp) else { return }
