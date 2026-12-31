@@ -232,6 +232,7 @@ public struct VoiceSearchView<T: ITvController>: View {
         if controller is SonyController { return "sony" }
         if controller is VizioController { return "vizio" }
         if controller is AndroidTvController { return "androidtv" }
+        if controller is PanasonicController { return "panasonic" }
         return "samsung"
     }
 
@@ -476,6 +477,16 @@ public struct VoiceSearchView<T: ITvController>: View {
                     }
                     if let app = matched, let lgId = app.protocolIds["lgwebos"] {
                         let success = await lgCtrl.launchApp(appId: lgId)
+                        status = success ? localization.localized("cmd_status_sent") : localization.localized("cmd_status_failed")
+                    } else {
+                        status = localization.localized("cmd_status_failed")
+                    }
+                } else if let panaCtrl = controller as? PanasonicController {
+                    let matched = ChannelCatalog.loadChannels().first { app in
+                        app.appId.lowercased().contains(appId.lowercased()) || app.name.lowercased().contains(appId.lowercased())
+                    }
+                    if let app = matched {
+                        let success = await panaCtrl.launchApp(appId: app.appId)
                         status = success ? localization.localized("cmd_status_sent") : localization.localized("cmd_status_failed")
                     } else {
                         status = localization.localized("cmd_status_failed")

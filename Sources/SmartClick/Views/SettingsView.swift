@@ -131,6 +131,16 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(header: Text(localization.localized("android_tv_pairing_title"))) {
+                    NavigationLink(destination: AndroidTvPairingView()) {
+                        Label(localization.localized("android_tv_pairing_title"), systemImage: "tv.badge.wifi")
+                    }
+                }
+                Section(header: Text(localization.localized("vizio_pairing_title"))) {
+                    NavigationLink(destination: VizioPairingView()) {
+                        Label(localization.localized("vizio_pairing_title"), systemImage: "tv.badge.wifi")
+                    }
+                }
                 Section(header: Text(localization.localized("connection_logs"))) {
                     NavigationLink(destination: ConnectionLogsView()) {
                         Label(localization.localized("connection_logs"), systemImage: "list.bullet.rectangle")
@@ -198,7 +208,7 @@ struct SettingsView: View {
                         Text(localization.localized("theme_light")).tag("light")
                         Text(localization.localized("theme_dark")).tag("dark")
                     }
-                    .pickerStyle(.menu)
+                    .pickerStyle(SegmentedPickerStyle())
 
                     Toggle(isOn: $isHapticEnabled) {
                         Label(localization.localized("haptic_feedback"), systemImage: "iphone.radiowaves.left.and.right")
