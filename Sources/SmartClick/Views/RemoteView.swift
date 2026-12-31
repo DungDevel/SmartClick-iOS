@@ -115,6 +115,8 @@ struct RemoteView<T: ITvController>: View {
             return AndroidTvKeyMapper.mapCommand(.favorites) != nil
         } else if tvProtocol == "panasonic" {
             return PanasonicKeyMapper.mapCommand(.favorites) != nil
+        } else if tvProtocol == "philips" {
+            return PhilipsKeyMapper.mapCommand(.favorites) != nil
         }
         return false
     }
@@ -135,6 +137,8 @@ struct RemoteView<T: ITvController>: View {
             return AndroidTvKeyMapper.mapCommand(command) != nil
         } else if tvProtocol == "panasonic" {
             return PanasonicKeyMapper.mapCommand(command) != nil
+        } else if tvProtocol == "philips" {
+            return PhilipsKeyMapper.mapCommand(command) != nil
         }
         return false
     }
