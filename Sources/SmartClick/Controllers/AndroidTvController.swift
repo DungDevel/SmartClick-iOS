@@ -22,12 +22,12 @@ public class AndroidTvController: ObservableObject, ITvController {
     private var watchdog: Task<Void, Never>?
     private var isConnectedOnce: Bool = false
     private var isRetrying: Bool = false
-    private var isCertError: Bool = false
+    private var isCertError: Bool = false; private var retryCount = 0; private var retryTask: Task<Void, Never>?
 
     public init() {}
 
     public func connect(ipAddress: String) async {
-        self.currentIp = ipAddress
+        retryTask?.cancel(); isRetrying = false; if ipAddress != currentIp { isConnectedOnce = false; retryCount = 0 }; self.currentIp = ipAddress
         let sessionId = UUID()
         self.connectionSessionId = sessionId
         watchdog?.cancel()
@@ -81,7 +81,7 @@ public class AndroidTvController: ObservableObject, ITvController {
             let hexHash = hash.map { String(format: "%02x", $0) }.joined()
 
             let keyIp = "androidtv_cert_sha256_\(ipAddress)"
-            let savedCert = KeychainHelper.shared.read(key: keyIp) ?? KeychainHelper.shared.read(key: "androidtv_cert_sha256")
+            let savedCert = KeychainHelper.shared.read(key: keyIp)
 
             if let saved = savedCert {
                 if saved != hexHash {
@@ -94,7 +94,7 @@ public class AndroidTvController: ObservableObject, ITvController {
                 }
             } else {
                 KeychainHelper.shared.save(key: keyIp, value: hexHash)
-                KeychainHelper.shared.save(key: "androidtv_cert_sha256", value: hexHash)
+                
                 ConnectionLogStore.shared.addLog("AndroidTV: Saved certificate fingerprint to Keychain")
                 completion(true)
             }
@@ -142,7 +142,7 @@ public class AndroidTvController: ObservableObject, ITvController {
         feedbackMessage = "Disconnected"
         isConnectedOnce = false
         isRetrying = false
-        ConnectionLogStore.shared.addLog("AndroidTV: Disconnected by user")
+        retryTask?.cancel(); retryCount = 0; ConnectionLogStore.shared.addLog("AndroidTV: Disconnected by user")
     }
 
     public func sendCommand(_ command: RemoteCommand) async {
@@ -212,7 +212,7 @@ public class AndroidTvController: ObservableObject, ITvController {
         if message.start != nil {
             connectionState = .connected(deviceName: "Android TV")
             feedbackMessage = "Connected to Android TV"
-            isConnectedOnce = true
+            isConnectedOnce = true; retryCount = 0
             isRetrying = false
             ConnectionLogStore.shared.addLog("AndroidTV: Received start, state set to connected")
         }
@@ -235,33 +235,33 @@ public class AndroidTvController: ObservableObject, ITvController {
 
     private func handleConnectionLoss() {
         guard !isRetrying else { return }
+        connectionSessionId = UUID()
+        watchdog?.cancel()
+        connection?.cancel()
+        connection = nil
         if isCertError {
             connectionState = .error(message: "Certificate error")
             feedbackMessage = "Certificate fingerprint mismatch"
             return
         }
-        if isConnectedOnce {
-            isRetrying = true
-            Task {
-                do {
-                    try await RetryManager.retryOperation(maxAttempts: 5, delay: 1.0) {
-                        let isValid = await MainActor.run {
-                            self.connectionSessionId != UUID() && self.isConnectedOnce
-                        }
-                        guard isValid else { throw URLError(.cancelled) }
-                        await self.connect(ipAddress: self.currentIp)
-                    }
-                } catch {
-                    guard self.connectionSessionId != UUID() else { return }
-                    ConnectionLogStore.shared.addLog("AndroidTV: Auto-reconnect failed after 5 attempts")
-                    self.connectionState = .error(message: "Connection failed after 5 attempts")
-                    self.feedbackMessage = "Connection failed"
-                }
-                self.isRetrying = false
+        guard isConnectedOnce, retryCount < 5 else {
+            isConnectedOnce = false
+            if case .error = connectionState {} else {
+                connectionState = .error(message: "Connection lost")
+                feedbackMessage = "Connection lost"
             }
-        } else {
-            connectionState = .error(message: "Connection lost")
-            feedbackMessage = "Connection lost"
+            return
+        }
+        retryCount += 1
+        isRetrying = true
+        connectionState = .connecting
+        ConnectionLogStore.shared.addLog("AndroidTV: Reconnect attempt \(retryCount) of 5")
+        let ip = currentIp
+        retryTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            self.isRetrying = false
+            await self.connect(ipAddress: ip)
         }
     }
 

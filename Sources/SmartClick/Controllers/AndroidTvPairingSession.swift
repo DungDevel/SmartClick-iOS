@@ -255,7 +255,7 @@ public class AndroidTvPairingSession: ObservableObject {
             feedbackMessage = "Pairing successful!"
             ConnectionLogStore.shared.addLog("AndroidTV: Pairing successful")
             KeychainHelper.shared.delete(key: "androidtv_cert_sha256_\(currentIp)")
-            KeychainHelper.shared.delete(key: "androidtv_cert_sha256")
+            
 
         } catch {
             failPairing(error.localizedDescription)
