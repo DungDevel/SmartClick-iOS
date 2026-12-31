@@ -134,7 +134,7 @@ struct RemoteView<T: ITvController>: View {
             (.play, "play.fill"),
             (.pause, "pause.fill"),
             (.fastForward, "forward.fill"),
-            (.input, "tv.source")
+            (.input, "tv")
         ]
         let supported = commands.filter { isSupported($0.0) }
         if !supported.isEmpty {
