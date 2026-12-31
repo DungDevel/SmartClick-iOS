@@ -14,6 +14,9 @@ public final class DlnaCaster: @unchecked Sendable {
 
     private init() {}
 
+    private var cachedControlUrl: String? = nil
+    private var cachedTvIp: String? = nil
+
     public enum CastError: Error, Equatable {
         case noWifi
         case deviceNotFound
@@ -22,7 +25,7 @@ public final class DlnaCaster: @unchecked Sendable {
         case networkError
     }
 
-    public func castImage(mediaUrl: String, tvIp: String, brand: String) async throws {
+    public func castImage(mediaUrl: String, tvIp: String, brand: String, isVideo: Bool = false) async throws {
         guard getWiFiAddress() != nil else {
             ConnectionLogStore.shared.addLog("DlnaCaster: No Wi-Fi network available")
             throw CastError.noWifi
@@ -30,45 +33,75 @@ public final class DlnaCaster: @unchecked Sendable {
 
         ConnectionLogStore.shared.addLog("DlnaCaster: Starting search and cast for TV at \(tvIp)")
 
-        let locationUrl = await performSsdpSearch(tvIp: tvIp, brand: brand)
-        var controlUrl: String? = nil
-
-        if let loc = locationUrl {
-            controlUrl = await fetchAndParseControlUrl(locationUrl: loc, tvIp: tvIp)
-        }
-
-        if controlUrl == nil && brand.lowercased().contains("samsung") {
-            let fallbackLocation = "http://\(tvIp):9197/dmr"
-            ConnectionLogStore.shared.addLog("DlnaCaster: Trying Samsung DMR fallback location")
-            controlUrl = await fetchAndParseControlUrl(locationUrl: fallbackLocation, tvIp: tvIp)
-        }
-
-        guard let finalControlUrl = controlUrl else {
-            ConnectionLogStore.shared.addLog("DlnaCaster: Failed to obtain controlURL for \(tvIp)")
-            throw CastError.deviceNotFound
-        }
-
-        try await sendSoapCommands(controlUrl: finalControlUrl, mediaUrl: mediaUrl)
+        let finalControlUrl = try await getOrResolveControlUrl(tvIp: tvIp, brand: brand)
+        try await sendSoapCommands(controlUrl: finalControlUrl, mediaUrl: mediaUrl, isVideo: isVideo)
         ConnectionLogStore.shared.addLog("DlnaCaster: Cast successfully playing")
+    }
+
+    public func pause(tvIp: String, brand: String) async throws {
+        let controlUrl = try await getOrResolveControlUrl(tvIp: tvIp, brand: brand)
+        let pauseSoap = DlnaMessageBuilder.pauseSoap()
+        var request = URLRequest(url: URL(string: controlUrl)!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5.0
+        request.setValue(DlnaMessageBuilder.quotedSoapAction(pauseSoap.soapAction), forHTTPHeaderField: "SOAPAction")
+        request.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
+        request.httpBody = pauseSoap.body.data(using: .utf8)
+
+        let (_, resp) = try await URLSession.shared.data(for: request)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        ConnectionLogStore.shared.addLog("DlnaCaster: Pause HTTP \(code)")
+        guard code == 200 else {
+            throw CastError.deviceRejected
+        }
+    }
+
+    public func resume(tvIp: String, brand: String) async throws {
+        let controlUrl = try await getOrResolveControlUrl(tvIp: tvIp, brand: brand)
+        let playSoap = DlnaMessageBuilder.playSoap()
+        var request = URLRequest(url: URL(string: controlUrl)!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5.0
+        request.setValue(DlnaMessageBuilder.quotedSoapAction(playSoap.soapAction), forHTTPHeaderField: "SOAPAction")
+        request.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
+        request.httpBody = playSoap.body.data(using: .utf8)
+
+        let (_, resp) = try await URLSession.shared.data(for: request)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        ConnectionLogStore.shared.addLog("DlnaCaster: Resume HTTP \(code)")
+        guard code == 200 else {
+            throw CastError.deviceRejected
+        }
     }
 
     public func stop(tvIp: String, brand: String) async {
         ConnectionLogStore.shared.addLog("DlnaCaster: Sending Stop command to \(tvIp)")
+        if let controlUrl = try? await getOrResolveControlUrl(tvIp: tvIp, brand: brand) {
+            _ = try? await sendSoapStop(controlUrl: controlUrl)
+        }
+        cachedControlUrl = nil
+        cachedTvIp = nil
+    }
+
+    private func getOrResolveControlUrl(tvIp: String, brand: String) async throws -> String {
+        if let cached = cachedControlUrl, cachedTvIp == tvIp {
+            return cached
+        }
         let locationUrl = await performSsdpSearch(tvIp: tvIp, brand: brand)
         var controlUrl: String? = nil
-
         if let loc = locationUrl {
             controlUrl = await fetchAndParseControlUrl(locationUrl: loc, tvIp: tvIp)
         }
-
         if controlUrl == nil && brand.lowercased().contains("samsung") {
             let fallbackLocation = "http://\(tvIp):9197/dmr"
             controlUrl = await fetchAndParseControlUrl(locationUrl: fallbackLocation, tvIp: tvIp)
         }
-
-        if let finalControlUrl = controlUrl {
-            _ = try? await sendSoapStop(controlUrl: finalControlUrl)
+        guard let finalUrl = controlUrl else {
+            throw CastError.deviceNotFound
         }
+        cachedControlUrl = finalUrl
+        cachedTvIp = tvIp
+        return finalUrl
     }
 
     private func performSsdpSearch(tvIp: String, brand: String) async -> String? {
@@ -190,12 +223,12 @@ public final class DlnaCaster: @unchecked Sendable {
         }
     }
 
-    private func sendSoapCommands(controlUrl: String, mediaUrl: String) async throws {
+    private func sendSoapCommands(controlUrl: String, mediaUrl: String, isVideo: Bool) async throws {
         guard let url = URL(string: controlUrl) else {
             throw CastError.networkError
         }
 
-        let setUriSoap = DlnaMessageBuilder.setAVTransportUriSoap(mediaUrl: mediaUrl)
+        let setUriSoap = DlnaMessageBuilder.setAVTransportUriSoap(mediaUrl: mediaUrl, isVideo: isVideo)
         var setRequest = URLRequest(url: url)
         setRequest.httpMethod = "POST"
         setRequest.timeoutInterval = 5.0

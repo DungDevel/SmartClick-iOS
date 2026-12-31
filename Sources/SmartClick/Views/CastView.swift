@@ -8,6 +8,23 @@ import UIKit
 #endif
 import SmartClickCore
 
+#if canImport(PhotosUI)
+struct VideoFileTransferable: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { video in
+            SentTransferredFile(video.url)
+        } importing: { received in
+            let tempDir = FileManager.default.temporaryDirectory
+            let dstUrl = tempDir.appendingPathComponent("import_video_\(UUID().uuidString).mov")
+            try? FileManager.default.removeItem(at: dstUrl)
+            try FileManager.default.copyItem(at: received.file, to: dstUrl)
+            return VideoFileTransferable(url: dstUrl)
+        }
+    }
+}
+#endif
+
 @MainActor
 struct CastView: View {
     @ObservedObject var localization = LocalizationManager.shared
@@ -18,11 +35,16 @@ struct CastView: View {
     @State private var selectedItem: PhotosPickerItem? = nil
     #endif
     @State private var selectedImage: UIImage? = nil
+    @State private var isVideoSelected: Bool = false
     @State private var tempFileUrl: URL? = nil
+    @State private var originalImportedUrl: URL? = nil
+    @State private var isConverting: Bool = false
     @State private var isSending: Bool = false
     @State private var isCasting: Bool = false
+    @State private var isPaused: Bool = false
     @State private var statusMessage: String? = nil
     @State private var errorMessage: String? = nil
+    @State private var conversionTask: Task<Void, Never>? = nil
 
     var body: some View {
         NavigationView {
@@ -61,6 +83,13 @@ struct CastView: View {
                     LocalMediaServer.shared.stopServer()
                     isCasting = false
                     isSending = false
+                    isPaused = false
+                    UIApplication.shared.isIdleTimerDisabled = false
+                }
+            }
+            .onAppear {
+                if isCasting && isVideoSelected {
+                    UIApplication.shared.isIdleTimerDisabled = true
                 }
             }
         }
@@ -91,7 +120,7 @@ struct CastView: View {
     }
 
     private var mediaArea: some View {
-        let hasImage = (selectedImage != nil)
+        let hasMedia = (selectedImage != nil || isVideoSelected)
         let pickMediaText = localization.localized("cast_pick_media")
         let chooseText = localization.localized("cast_action_choose")
 
@@ -104,6 +133,24 @@ struct CastView: View {
                     .frame(height: 240)
                     .cornerRadius(12)
                     .shadow(radius: 4)
+            } else if isVideoSelected {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color.black.opacity(0.1))
+                        .frame(height: 240)
+                    VStack(spacing: 8) {
+                        Image(systemName: "video.fill")
+                            .font(.system(size: 48))
+                            .foregroundColor(.accentColor)
+                        Text("Video Selected (.mp4)")
+                            .font(.headline)
+                        if isConverting {
+                            ProgressView()
+                                .padding(.top, 4)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
             } else {
                 placeholderView(text: pickMediaText)
             }
@@ -112,8 +159,8 @@ struct CastView: View {
             #endif
 
             #if canImport(PhotosUI)
-            PhotosPicker(selection: $selectedItem, matching: .images) {
-                Text(hasImage ? chooseText : pickMediaText)
+            PhotosPicker(selection: $selectedItem, matching: .any(of: [.images, .videos])) {
+                Text(hasMedia ? chooseText : pickMediaText)
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
@@ -122,7 +169,7 @@ struct CastView: View {
                     .cornerRadius(10)
             }
             .padding(.horizontal, 16)
-            .disabled(isSending)
+            .disabled(isSending || isConverting)
             #endif
         }
     }
@@ -148,69 +195,128 @@ struct CastView: View {
     private var actionButtons: some View {
         let goText = localization.localized("go")
         let stopText = localization.localized("stop")
+        let pauseText = localization.localized("cast_pause")
+        let playText = localization.localized("cast_play")
 
-        return HStack(spacing: 16) {
-            Button(action: sendMedia) {
-                HStack {
-                    if isSending {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
+        return VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                Button(action: sendMedia) {
+                    HStack {
+                        if isSending || isConverting {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        }
+                        Text(goText)
                     }
-                    Text(goText)
-                }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(canSend ? Color.accentColor : Color.gray)
-                .foregroundColor(.white)
-                .cornerRadius(10)
-            }
-            .disabled(!canSend || isSending)
-
-            Button(action: stopCasting) {
-                Text(stopText)
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(Color.red.opacity(0.2))
-                    .foregroundColor(.red)
+                    .background(canSend ? Color.accentColor : Color.gray)
+                    .foregroundColor(.white)
                     .cornerRadius(10)
+                }
+                .disabled(!canSend || isSending || isConverting)
+
+                Button(action: stopCasting) {
+                    Text(stopText)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.red.opacity(0.2))
+                        .foregroundColor(.red)
+                        .cornerRadius(10)
+                }
+                .disabled(!isCasting && !isSending && !isConverting && !canSend)
             }
-            .disabled(!isCasting && !isSending && selectedImage == nil)
+
+            if isCasting && isVideoSelected {
+                Button(action: togglePausePlay) {
+                    Text(isPaused ? playText : pauseText)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.orange.opacity(0.2))
+                        .foregroundColor(.orange)
+                        .cornerRadius(10)
+                }
+            }
         }
         .padding(.horizontal, 16)
     }
 
     private var canSend: Bool {
-        selectedImage != nil && tempFileUrl != nil && !isSending
+        (selectedImage != nil || isVideoSelected) && tempFileUrl != nil && !isSending && !isConverting
     }
 
     #if canImport(PhotosUI)
     private func handleNewItemSelection(_ newItem: PhotosPickerItem?) {
-        // Chỉ xóa file tạm khi người dùng chọn ảnh khác
+        conversionTask?.cancel()
         LocalMediaServer.shared.stopServer()
         deleteTempFile()
+        deleteOriginalImported()
+        selectedImage = nil
+        isVideoSelected = false
+        isCasting = false
+        isPaused = false
         errorMessage = nil
         statusMessage = nil
+        UIApplication.shared.isIdleTimerDisabled = false
 
         guard let item = newItem else { return }
 
-        Task {
+        isConverting = true
+        statusMessage = localization.localized("cast_state_preparing")
+
+        conversionTask = Task {
             do {
-                if let data = try await item.loadTransferable(type: Data.self),
-                   let processedUrl = processAndSaveImage(data) {
-                    self.tempFileUrl = processedUrl
-                    #if canImport(UIKit)
-                    if let imgData = try? Data(contentsOf: processedUrl),
-                       let uiImg = UIImage(data: imgData) {
-                        self.selectedImage = uiImg
+                // Try loading as video first
+                if let videoTransferable = try? await item.loadTransferable(type: VideoFileTransferable.self) {
+                    guard !Task.isCancelled else { return }
+                    self.originalImportedUrl = videoTransferable.url
+                    let exportedUrl = try await VideoExporter.exportVideo(sourceUrl: videoTransferable.url)
+                    guard !Task.isCancelled else {
+                        try? FileManager.default.removeItem(at: exportedUrl)
+                        return
                     }
-                    #endif
+                    await MainActor.run {
+                        self.tempFileUrl = exportedUrl
+                        self.isVideoSelected = true
+                        self.isConverting = false
+                        self.statusMessage = nil
+                    }
+                } else if let data = try? await item.loadTransferable(type: Data.self) {
+                    guard !Task.isCancelled else { return }
+                    if let processedUrl = processAndSaveImage(data) {
+                        await MainActor.run {
+                            self.tempFileUrl = processedUrl
+                            self.isVideoSelected = false
+                            #if canImport(UIKit)
+                            if let imgData = try? Data(contentsOf: processedUrl),
+                               let uiImg = UIImage(data: imgData) {
+                                self.selectedImage = uiImg
+                            }
+                            #endif
+                            self.isConverting = false
+                            self.statusMessage = nil
+                        }
+                    } else {
+                        await MainActor.run {
+                            self.isConverting = false
+                            self.errorMessage = localization.localized("cast_unsupported_format")
+                        }
+                    }
                 } else {
-                    self.errorMessage = localization.localized("cast_unsupported_format")
+                    await MainActor.run {
+                        self.isConverting = false
+                        self.errorMessage = localization.localized("cast_media_unavailable")
+                    }
                 }
             } catch {
-                self.errorMessage = localization.localized("cast_media_unavailable")
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    self.isConverting = false
+                    self.errorMessage = localization.localized("cast_media_unavailable")
+                }
             }
         }
     }
@@ -289,6 +395,7 @@ struct CastView: View {
 
         let ip = device.ipAddress
         let brand = device.protocolType
+        let isVideo = isVideoSelected
 
         Task.detached(priority: .userInitiated) {
             let serverUrl = LocalMediaServer.shared.startServer(filePath: fileUrl.path)
@@ -302,11 +409,15 @@ struct CastView: View {
             }
 
             do {
-                try await DlnaCaster.shared.castImage(mediaUrl: mediaUrl, tvIp: ip, brand: brand)
+                try await DlnaCaster.shared.castImage(mediaUrl: mediaUrl, tvIp: ip, brand: brand, isVideo: isVideo)
                 await MainActor.run {
                     self.isSending = false
                     self.isCasting = true
+                    self.isPaused = false
                     self.statusMessage = localization.localized("cast_state_sent")
+                    if isVideo {
+                        UIApplication.shared.isIdleTimerDisabled = true
+                    }
                 }
             } catch DlnaCaster.CastError.noWifi {
                 LocalMediaServer.shared.stopServer()
@@ -336,6 +447,29 @@ struct CastView: View {
         }
     }
 
+    private func togglePausePlay() {
+        let activeDevice = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first
+        guard let device = activeDevice else { return }
+        let ip = device.ipAddress
+        let brand = device.protocolType
+
+        Task {
+            do {
+                if isPaused {
+                    try await DlnaCaster.shared.resume(tvIp: ip, brand: brand)
+                    await MainActor.run { self.isPaused = false }
+                } else {
+                    try await DlnaCaster.shared.pause(tvIp: ip, brand: brand)
+                    await MainActor.run { self.isPaused = true }
+                }
+            } catch {
+                await MainActor.run {
+                    self.errorMessage = localization.localized("cast_error_network")
+                }
+            }
+        }
+    }
+
     private func stopCasting() {
         let activeDevice = deviceStore.devices.first(where: { $0.isActive }) ?? deviceStore.devices.first
         if let device = activeDevice {
@@ -345,10 +479,11 @@ struct CastView: View {
                 await DlnaCaster.shared.stop(tvIp: ip, brand: brand)
             }
         }
-        // Không xóa file tạm khi bấm Dừng; chỉ tắt server
         LocalMediaServer.shared.stopServer()
         isCasting = false
         isSending = false
+        isPaused = false
+        UIApplication.shared.isIdleTimerDisabled = false
         statusMessage = localization.localized("cast_state_idle")
     }
 
@@ -356,6 +491,13 @@ struct CastView: View {
         if let url = tempFileUrl {
             try? FileManager.default.removeItem(at: url)
             tempFileUrl = nil
+        }
+    }
+
+    private func deleteOriginalImported() {
+        if let url = originalImportedUrl {
+            try? FileManager.default.removeItem(at: url)
+            originalImportedUrl = nil
         }
     }
 }
