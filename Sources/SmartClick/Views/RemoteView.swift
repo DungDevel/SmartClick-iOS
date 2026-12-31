@@ -100,47 +100,11 @@ struct RemoteView<T: ITvController>: View {
     }
 
     private var supportsFavorites: Bool {
-        if tvProtocol == "samsung" {
-            return SamsungKeyMapper.mapCommand(.favorites) != nil
-        } else if tvProtocol == "lg" {
-            let m = LgKeyMapper.mapCommand(.favorites)
-            return m.uri != nil || m.pointerKey != nil || m.rawPayload != nil
-        } else if tvProtocol == "roku" {
-            return RokuKeyMapper.mapCommand(.favorites) != nil
-        } else if tvProtocol == "sony" {
-            return SonyKeyMapper.mapCommand(.favorites) != nil
-        } else if tvProtocol == "vizio" {
-            return VizioKeyMapper.mapCommand(.favorites) != nil
-        } else if tvProtocol == "androidtv" {
-            return AndroidTvKeyMapper.mapCommand(.favorites) != nil
-        } else if tvProtocol == "panasonic" {
-            return PanasonicKeyMapper.mapCommand(.favorites) != nil
-        } else if tvProtocol == "philips" {
-            return PhilipsKeyMapper.mapCommand(.favorites) != nil
-        }
-        return false
+        isSupported(.favorites)
     }
 
     private func isSupported(_ command: RemoteCommand) -> Bool {
-        if tvProtocol == "samsung" {
-            return SamsungKeyMapper.mapCommand(command) != nil
-        } else if tvProtocol == "lg" {
-            let m = LgKeyMapper.mapCommand(command)
-            return m.uri != nil || m.pointerKey != nil || m.rawPayload != nil
-        } else if tvProtocol == "roku" {
-            return RokuKeyMapper.mapCommand(command) != nil
-        } else if tvProtocol == "sony" {
-            return SonyKeyMapper.mapCommand(command) != nil
-        } else if tvProtocol == "vizio" {
-            return VizioKeyMapper.mapCommand(command) != nil
-        } else if tvProtocol == "androidtv" {
-            return AndroidTvKeyMapper.mapCommand(command) != nil
-        } else if tvProtocol == "panasonic" {
-            return PanasonicKeyMapper.mapCommand(command) != nil
-        } else if tvProtocol == "philips" {
-            return PhilipsKeyMapper.mapCommand(command) != nil
-        }
-        return false
+        TvBrand(rawValue: tvProtocol)?.supports(command) ?? false
     }
 
     @ViewBuilder

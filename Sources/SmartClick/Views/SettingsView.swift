@@ -234,14 +234,9 @@ struct SettingsView: View {
                             .keyboardType(.numbersAndPunctuation)
                             .padding(.horizontal)
                         Picker(localization.localized("select_tv_brand"), selection: $newTvProtocol) {
-                            Text("Samsung Tizen").tag("samsung")
-                            Text("LG webOS").tag("lg")
-                            Text("Roku").tag("roku")
-                            Text("Sony Bravia").tag("sony")
-                            Text("Vizio SmartCast").tag("vizio")
-                            Text("Android TV").tag("androidtv")
-                            Text("Panasonic Viera").tag("panasonic")
-                            Text("Philips JointSpace").tag("philips")
+                            ForEach(TvBrand.allCases, id: \.self) { brand in
+                                Text(brand.displayName).tag(brand.rawValue)
+                            }
                         }
                         .pickerStyle(.menu)
                         .padding(.horizontal)
