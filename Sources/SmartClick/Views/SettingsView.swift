@@ -123,6 +123,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(header: Text(localization.localized("android_tv_pairing_title"))) {
+                    NavigationLink(destination: AndroidTvPairingView()) {
+                        Label(localization.localized("android_tv_pairing_title"), systemImage: "tv.badge.wifi")
+                    }
+                }
+
                 Section(header: Text(localization.localized("connection_logs"))) {
                     NavigationLink(destination: ConnectionLogsView()) {
                         Label(localization.localized("connection_logs"), systemImage: "list.bullet.rectangle")

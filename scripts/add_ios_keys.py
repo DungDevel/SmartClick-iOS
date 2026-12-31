@@ -77,7 +77,11 @@ EXTRA_EN = {
     "psk_hint": "Pre-Shared Key (PSK)",
     "cmd_desc_back": "Back",
     "invalid_local_ip": "Invalid local IP address",
-    "tv_name_hint": "TV Name"
+    "tv_name_hint": "TV Name",
+    "android_tv_pairing_title": "Android TV Pairing (Experimental)",
+    "android_tv_pairing_desc": "Enter your Android TV IP address and the 6-character PIN displayed on the screen.",
+    "enter_pin_prompt": "Enter 6-character PIN",
+    "pair_button": "Start Pairing"
 }
 
 EXTRA_VI = {
@@ -107,6 +111,10 @@ EXTRA_VI = {
     "cmd_desc_back": "Quay lại",
     "invalid_local_ip": "Địa chỉ IP mạng nội bộ không hợp lệ",
     "tv_name_hint": "Tên TV",
+    "android_tv_pairing_title": "Ghép nối Android TV (thử nghiệm)",
+    "android_tv_pairing_desc": "Nhập địa chỉ IP Android TV và mã PIN 6 ký tự hiển thị trên màn hình.",
+    "enter_pin_prompt": "Nhập mã PIN 6 ký tự",
+    "pair_button": "Bắt đầu ghép nối",
     "troubleshooting_title": "Không kết nối được?",
     "troubleshooting_items": "• TV đang bật\n• Không dùng Wi-Fi khách\n• Tắt VPN trên iPhone\n• Kiểm tra lại IP\n• Gửi Nhật ký kết nối",
     "feedback_empty_error": "Vui lòng nhập nội dung.",
