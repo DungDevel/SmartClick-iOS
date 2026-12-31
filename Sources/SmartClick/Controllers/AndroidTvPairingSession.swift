@@ -20,6 +20,7 @@ public class AndroidTvPairingSession: ObservableObject {
     }
 
     private var connection: NWConnection?
+    private var currentIp: String = ""
     private var serverCertSha256: String?
     private var serverPublicKeyModulus: Data?
     private var serverPublicKeyExponent: Data?
@@ -38,6 +39,7 @@ public class AndroidTvPairingSession: ObservableObject {
     }
 
     public func startPairing(ipAddress: String) {
+        self.currentIp = ipAddress
         guard RokuUrlBuilder.isLocalIp(ipAddress) else {
             pairingState = .failed("Invalid local IP address")
             feedbackMessage = "Invalid local IP address"
@@ -252,6 +254,8 @@ public class AndroidTvPairingSession: ObservableObject {
             watchdog?.cancel()
             feedbackMessage = "Pairing successful!"
             ConnectionLogStore.shared.addLog("AndroidTV: Pairing successful")
+            KeychainHelper.shared.delete(key: "androidtv_cert_sha256_\(currentIp)")
+            KeychainHelper.shared.delete(key: "androidtv_cert_sha256")
 
         } catch {
             failPairing(error.localizedDescription)

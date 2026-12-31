@@ -20,6 +20,9 @@ public class AndroidTvController: ObservableObject, ITvController {
     private var connectionSessionId: UUID = UUID()
     private var configuredCode1: Int32 = 611
     private var watchdog: Task<Void, Never>?
+    private var isConnectedOnce: Bool = false
+    private var isRetrying: Bool = false
+    private var isCertError: Bool = false
 
     public init() {}
 
@@ -31,6 +34,7 @@ public class AndroidTvController: ObservableObject, ITvController {
         watchdog = nil
         connection?.cancel()
         connection = nil
+        isCertError = false
 
         guard RokuUrlBuilder.isLocalIp(ipAddress) else {
             connectionState = .error(message: "Not a local network IP")
@@ -41,6 +45,9 @@ public class AndroidTvController: ObservableObject, ITvController {
         connectionState = .connecting
         feedbackMessage = "Connecting to Android TV at \(ipAddress)..."
         ConnectionLogStore.shared.addLog("AndroidTV: Connecting to IP \(ipAddress)")
+
+        // Requirement 4: Start 16s timeout immediately from the start of connect()
+        armTimeout(16, sessionId: sessionId)
 
         guard let identity = AndroidTvCertificateManager.shared.getOrGenerateClientIdentity() else {
             connectionState = .error(message: "Client identity error")
@@ -53,11 +60,44 @@ public class AndroidTvController: ObservableObject, ITvController {
 
         let tlsOptions = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(tlsOptions.securityProtocolOptions, identity)
-        sec_protocol_options_set_verify_block(tlsOptions.securityProtocolOptions, { (_, trust, completion) in
+        sec_protocol_options_set_verify_block(tlsOptions.securityProtocolOptions, { [weak self] (_, trust, completion) in
+            guard let self = self else {
+                completion(false)
+                return
+            }
             let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
             var error: CFError?
             _ = SecTrustEvaluateWithError(secTrust, &error)
-            completion(true)
+
+            guard let cert = SecTrustGetCertificateAtIndex(secTrust, 0) else {
+                ConnectionLogStore.shared.addLog("AndroidTV: Certificate not found in trust chain")
+                Task { @MainActor in self.isCertError = true }
+                completion(false)
+                return
+            }
+
+            let certData = SecCertificateCopyData(cert) as Data
+            let hash = SHA256.hash(data: certData)
+            let hexHash = hash.map { String(format: "%02x", $0) }.joined()
+
+            let keyIp = "androidtv_cert_sha256_\(ipAddress)"
+            let savedCert = KeychainHelper.shared.read(key: keyIp) ?? KeychainHelper.shared.read(key: "androidtv_cert_sha256")
+
+            if let saved = savedCert {
+                if saved != hexHash {
+                    ConnectionLogStore.shared.addLog("AndroidTV: Certificate fingerprint mismatch!")
+                    Task { @MainActor in self.isCertError = true }
+                    completion(false)
+                } else {
+                    ConnectionLogStore.shared.addLog("AndroidTV: Certificate fingerprint verified successfully")
+                    completion(true)
+                }
+            } else {
+                KeychainHelper.shared.save(key: keyIp, value: hexHash)
+                KeychainHelper.shared.save(key: "androidtv_cert_sha256", value: hexHash)
+                ConnectionLogStore.shared.addLog("AndroidTV: Saved certificate fingerprint to Keychain")
+                completion(true)
+            }
         }, DispatchQueue.main)
 
         let parameters = NWParameters(tls: tlsOptions, tcp: NWProtocolTCP.Options())
@@ -71,11 +111,16 @@ public class AndroidTvController: ObservableObject, ITvController {
                 case .ready:
                     ConnectionLogStore.shared.addLog("AndroidTV: TLS connection established on port 6466")
                     self.startReceiving(conn: nwConn, sessionId: sessionId)
-                    self.armTimeout(16, sessionId: sessionId)
                 case .failed(let error):
-                    self.connectionState = .error(message: error.localizedDescription)
-                    self.feedbackMessage = "Connection failed: \(error.localizedDescription)"
+                    if self.isCertError {
+                        self.connectionState = .error(message: "Certificate verification failed")
+                        self.feedbackMessage = "Certificate fingerprint mismatch"
+                    } else {
+                        self.connectionState = .error(message: error.localizedDescription)
+                        self.feedbackMessage = "Connection failed: \(error.localizedDescription)"
+                    }
                     ConnectionLogStore.shared.addLog("AndroidTV: Connection failed - \(error.localizedDescription)")
+                    self.handleConnectionLoss()
                 case .cancelled:
                     break
                 default:
@@ -95,7 +140,9 @@ public class AndroidTvController: ObservableObject, ITvController {
         connection = nil
         connectionState = .disconnected
         feedbackMessage = "Disconnected"
-        ConnectionLogStore.shared.addLog("AndroidTV: Disconnected")
+        isConnectedOnce = false
+        isRetrying = false
+        ConnectionLogStore.shared.addLog("AndroidTV: Disconnected by user")
     }
 
     public func sendCommand(_ command: RemoteCommand) async {
@@ -142,13 +189,11 @@ public class AndroidTvController: ObservableObject, ITvController {
                 Task { @MainActor in
                     guard let self = self, self.connectionSessionId == sessionId else { return }
                     if error != nil || isComplete {
-                        self.connectionState = .error(message: "Connection lost")
-                        self.feedbackMessage = "Connection lost"
-                        ConnectionLogStore.shared.addLog("AndroidTV: Connection lost or ended")
+                        self.handleConnectionLoss()
                         return
                     }
                     if let data = content, !data.isEmpty {
-                        self.armTimeout(16, sessionId: sessionId) // Reset 16s timeout
+                        self.armTimeout(16, sessionId: sessionId)
                         framingBuffer.append(data)
                         while let payload = framingBuffer.nextMessage() {
                             if let msg = AndroidTvRemoteMessage.parse(from: payload) {
@@ -167,6 +212,8 @@ public class AndroidTvController: ObservableObject, ITvController {
         if message.start != nil {
             connectionState = .connected(deviceName: "Android TV")
             feedbackMessage = "Connected to Android TV"
+            isConnectedOnce = true
+            isRetrying = false
             ConnectionLogStore.shared.addLog("AndroidTV: Received start, state set to connected")
         }
 
@@ -186,21 +233,49 @@ public class AndroidTvController: ObservableObject, ITvController {
         }
     }
 
+    private func handleConnectionLoss() {
+        guard !isRetrying else { return }
+        if isCertError {
+            connectionState = .error(message: "Certificate error")
+            feedbackMessage = "Certificate fingerprint mismatch"
+            return
+        }
+        if isConnectedOnce {
+            isRetrying = true
+            Task {
+                do {
+                    try await RetryManager.retryOperation(maxAttempts: 5, delay: 1.0) {
+                        let isValid = await MainActor.run {
+                            self.connectionSessionId != UUID() && self.isConnectedOnce
+                        }
+                        guard isValid else { throw URLError(.cancelled) }
+                        await self.connect(ipAddress: self.currentIp)
+                    }
+                } catch {
+                    guard self.connectionSessionId != UUID() else { return }
+                    ConnectionLogStore.shared.addLog("AndroidTV: Auto-reconnect failed after 5 attempts")
+                    self.connectionState = .error(message: "Connection failed after 5 attempts")
+                    self.feedbackMessage = "Connection failed"
+                }
+                self.isRetrying = false
+            }
+        } else {
+            connectionState = .error(message: "Connection lost")
+            feedbackMessage = "Connection lost"
+        }
+    }
+
     private func armTimeout(_ seconds: UInt64, sessionId: UUID) {
         watchdog?.cancel()
         watchdog = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
             guard !Task.isCancelled, let self = self, self.connectionSessionId == sessionId else { return }
-            if case .connected = self.connectionState {
+            if ({ () -> Bool in switch self.connectionState { case .connected, .connecting, .waitingForApproval: return true; default: return false } }()) {
                 self.connectionState = .error(message: "Connection timeout (16s)")
                 self.feedbackMessage = "Connection timed out"
-                ConnectionLogStore.shared.addLog("AndroidTV: Connection timeout (16s inactivity)")
+                ConnectionLogStore.shared.addLog("AndroidTV: Connection timeout (16s)")
                 self.connection?.cancel()
-            } else if case .connecting = self.connectionState {
-                self.connectionState = .error(message: "Connection timeout (16s)")
-                self.feedbackMessage = "Connection timed out"
-                ConnectionLogStore.shared.addLog("AndroidTV: Connection timeout (16s inactivity)")
-                self.connection?.cancel()
+                self.handleConnectionLoss()
             }
         }
     }
