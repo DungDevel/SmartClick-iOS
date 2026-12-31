@@ -8,6 +8,23 @@ final class LgKeyMapperTests: XCTestCase {
 
         let dpadUp = LgKeyMapper.mapCommand(.dPadUp)
         XCTAssertEqual(dpadUp.pointerKey, "UP")
+
+        let play = LgKeyMapper.mapCommand(.play)
+        XCTAssertEqual(play.uri, "ssap://media.controls/play")
+
+        let pause = LgKeyMapper.mapCommand(.pause)
+        XCTAssertEqual(pause.uri, "ssap://media.controls/pause")
+
+        let rewind = LgKeyMapper.mapCommand(.rewind)
+        XCTAssertEqual(rewind.uri, "ssap://media.controls/rewind")
+
+        let fastForward = LgKeyMapper.mapCommand(.fastForward)
+        XCTAssertEqual(fastForward.uri, "ssap://media.controls/fastForward")
+
+        let input = LgKeyMapper.mapCommand(.input)
+        XCTAssertNil(input.uri)
+        XCTAssertNil(input.pointerKey)
+        XCTAssertNil(input.rawPayload)
     }
 
     func testLgNumpadMapping() {

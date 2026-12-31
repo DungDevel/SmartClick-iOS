@@ -22,6 +22,11 @@ final class RokuTests: XCTestCase {
         XCTAssertEqual(RokuKeyMapper.mapCommand(.ok), "Select")
         XCTAssertEqual(RokuKeyMapper.mapCommand(.back), "Back")
         XCTAssertEqual(RokuKeyMapper.mapCommand(.numpad(5)), "Lit_5")
+        XCTAssertEqual(RokuKeyMapper.mapCommand(.play), "Play")
+        XCTAssertEqual(RokuKeyMapper.mapCommand(.pause), "Play")
+        XCTAssertEqual(RokuKeyMapper.mapCommand(.rewind), "Rev")
+        XCTAssertEqual(RokuKeyMapper.mapCommand(.fastForward), "Fwd")
+        XCTAssertEqual(RokuKeyMapper.mapCommand(.input), "InputTuner")
     }
 
     func testRokuXmlParser() {

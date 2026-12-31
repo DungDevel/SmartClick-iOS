@@ -5,7 +5,17 @@ import SmartClickCore
 struct ContentView: View {
     @AppStorage("isLoggedIn") private var isLoggedIn: Bool = false
     @AppStorage("isOnboardingCompleted") private var isOnboardingCompleted: Bool = false
-    @AppStorage("isDarkMode") private var isDarkMode: Bool = false
+    @AppStorage("appTheme") private var appTheme: String = {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "appTheme") == nil {
+            if defaults.bool(forKey: "isDarkMode") {
+                return "dark"
+            } else {
+                return "system"
+            }
+        }
+        return defaults.string(forKey: "appTheme") ?? "system"
+    }()
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
 
     @StateObject private var samsungController = SamsungTizenController()
@@ -89,7 +99,15 @@ struct ContentView: View {
                 }
             }
         }
-        .preferredColorScheme(isDarkMode ? .dark : .light)
+        .preferredColorScheme(currentColorScheme)
+    }
+
+    var currentColorScheme: ColorScheme? {
+        switch appTheme {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
     }
 
     private var activeKey: String {

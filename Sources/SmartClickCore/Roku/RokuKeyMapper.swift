@@ -35,6 +35,14 @@ public struct RokuKeyMapper {
             return "Lit_\(digit)"
         case .backspace, .delete:
             return "Backspace"
+        case .play, .pause:
+            return "Play"
+        case .rewind:
+            return "Rev"
+        case .fastForward:
+            return "Fwd"
+        case .input:
+            return "InputTuner"
         default:
             return nil
         }

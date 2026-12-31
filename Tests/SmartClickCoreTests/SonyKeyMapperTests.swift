@@ -18,6 +18,13 @@ final class SonyKeyMapperTests: XCTestCase {
         XCTAssertEqual(SonyKeyMapper.mapCommand(.home), "AAAAAQAAAAEAAABgAw==")
         XCTAssertEqual(SonyKeyMapper.mapCommand(.menu), "AAAAAgAAAJcAAAA2Aw==")
 
+        // Test unsupported media/input commands return nil on Sony
+        XCTAssertNil(SonyKeyMapper.mapCommand(.play))
+        XCTAssertNil(SonyKeyMapper.mapCommand(.pause))
+        XCTAssertNil(SonyKeyMapper.mapCommand(.rewind))
+        XCTAssertNil(SonyKeyMapper.mapCommand(.fastForward))
+        XCTAssertNil(SonyKeyMapper.mapCommand(.input))
+
         // Test all 10 digits (0-9), ensure all 10 numbers are mapped and unique, with Num0 and Num6 as required
         var mappedCodes: [String] = []
         for digit in 0...9 {

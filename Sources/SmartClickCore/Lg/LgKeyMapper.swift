@@ -31,6 +31,16 @@ public struct LgKeyMapper {
             return (nil, "HOME", nil)
         case .favorites:
             return (nil, "FAVORITES", nil)
+        case .play:
+            return ("ssap://media.controls/play", nil, nil)
+        case .pause:
+            return ("ssap://media.controls/pause", nil, nil)
+        case .rewind:
+            return ("ssap://media.controls/rewind", nil, nil)
+        case .fastForward:
+            return ("ssap://media.controls/fastForward", nil, nil)
+        case .input:
+            return (nil, nil, nil)
         case .numpad(let digit):
             guard digit >= 0 && digit <= 9 else { return (nil, nil, nil) }
             return (nil, "\(digit)", nil)

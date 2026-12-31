@@ -26,5 +26,10 @@ public enum RemoteCommand: Hashable, Sendable {
     case text(String)
     case backspace
     case enter
+    case play
+    case pause
+    case rewind
+    case fastForward
+    case input
     case unknown(String)
 }

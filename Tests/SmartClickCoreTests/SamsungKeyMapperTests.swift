@@ -8,6 +8,11 @@ final class SamsungKeyMapperTests: XCTestCase {
         XCTAssertEqual(SamsungKeyMapper.mapCommand(.dPadUp), "KEY_UP")
         XCTAssertEqual(SamsungKeyMapper.mapCommand(.ok), "KEY_ENTER")
         XCTAssertEqual(SamsungKeyMapper.mapCommand(.numpad(5)), "KEY_5")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.play), "KEY_PLAY")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.pause), "KEY_PAUSE")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.rewind), "KEY_REWIND")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.fastForward), "KEY_FF")
+        XCTAssertEqual(SamsungKeyMapper.mapCommand(.input), "KEY_SOURCE")
         XCTAssertNil(SamsungKeyMapper.mapCommand(.delete))
     }
 

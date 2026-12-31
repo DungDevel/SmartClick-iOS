@@ -10,7 +10,17 @@ struct AlertItem: Identifiable {
 struct SettingsView: View {
     @ObservedObject var localization = LocalizationManager.shared
     @ObservedObject private var deviceStore = TvDeviceStore.shared
-    @AppStorage("isDarkMode") private var isDarkMode: Bool = false
+    @AppStorage("appTheme") private var appTheme: String = {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "appTheme") == nil {
+            if defaults.bool(forKey: "isDarkMode") {
+                return "dark"
+            } else {
+                return "system"
+            }
+        }
+        return defaults.string(forKey: "appTheme") ?? "system"
+    }()
     @AppStorage("isLoggedIn") private var isLoggedIn: Bool = true
     @AppStorage("tvProtocol") private var tvProtocol: String = "samsung"
     @AppStorage("isHapticEnabled") private var isHapticEnabled: Bool = true
@@ -175,9 +185,13 @@ struct SettingsView: View {
                 }
 
                 Section(header: Text(localization.localized("appearance"))) {
-                    Toggle(isOn: $isDarkMode) {
-                        Label(isDarkMode ? localization.localized("theme_dark") : localization.localized("theme_light"), systemImage: isDarkMode ? "moon.fill" : "sun.max.fill")
+                    Picker(localization.localized("appearance"), selection: $appTheme) {
+                        Text(localization.localized("theme_system")).tag("system")
+                        Text(localization.localized("theme_light")).tag("light")
+                        Text(localization.localized("theme_dark")).tag("dark")
                     }
+                    .pickerStyle(SegmentedPickerStyle())
+
                     Toggle(isOn: $isHapticEnabled) {
                         Label(localization.localized("haptic_feedback"), systemImage: "iphone.radiowaves.left.and.right")
                     }
@@ -235,7 +249,7 @@ struct SettingsView: View {
                         let finalName = trimmedName.isEmpty ? "\(newTvProtocol.uppercased()) TV" : trimmedName
                         let newDev = SavedTvDevice(name: finalName, ipAddress: trimmedIp, protocolType: newTvProtocol, isActive: true)
                         try? deviceStore.addDevice(newDev)
-                        if newTvProtocol == "sony" && !newTvPsk.isEmpty {
+                        if newTvProtocol == "sony" && !newTvPsk.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             KeychainHelper.shared.save(key: "sony_psk_\(trimmedIp)", value: newTvPsk)
                         }
                         tvProtocol = newTvProtocol

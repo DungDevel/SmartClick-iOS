@@ -99,6 +99,60 @@ struct RemoteView<T: ITvController>: View {
         }
     }
 
+    private var supportsFavorites: Bool {
+        if tvProtocol == "samsung" {
+            return SamsungKeyMapper.mapCommand(.favorites) != nil
+        } else if tvProtocol == "lg" {
+            let m = LgKeyMapper.mapCommand(.favorites)
+            return m.uri != nil || m.pointerKey != nil || m.rawPayload != nil
+        } else if tvProtocol == "roku" {
+            return RokuKeyMapper.mapCommand(.favorites) != nil
+        } else if tvProtocol == "sony" {
+            return SonyKeyMapper.mapCommand(.favorites) != nil
+        }
+        return false
+    }
+
+    private func isSupported(_ command: RemoteCommand) -> Bool {
+        if tvProtocol == "samsung" {
+            return SamsungKeyMapper.mapCommand(command) != nil
+        } else if tvProtocol == "lg" {
+            let m = LgKeyMapper.mapCommand(command)
+            return m.uri != nil || m.pointerKey != nil || m.rawPayload != nil
+        } else if tvProtocol == "roku" {
+            return RokuKeyMapper.mapCommand(command) != nil
+        } else if tvProtocol == "sony" {
+            return SonyKeyMapper.mapCommand(command) != nil
+        }
+        return false
+    }
+
+    @ViewBuilder
+    private var mediaControlRow: some View {
+        let commands: [(RemoteCommand, String)] = [
+            (.rewind, "backward.fill"),
+            (.play, "play.fill"),
+            (.pause, "pause.fill"),
+            (.fastForward, "forward.fill"),
+            (.input, "tv.source")
+        ]
+        let supported = commands.filter { isSupported($0.0) }
+        if !supported.isEmpty {
+            HStack(spacing: 12) {
+                ForEach(supported, id: \.1) { cmd, icon in
+                    Button(action: { send(cmd) }) {
+                        Image(systemName: icon)
+                            .font(.system(size: 18))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(Color.secondary.opacity(0.15))
+                            .cornerRadius(12)
+                    }
+                }
+            }
+        }
+    }
+
     private func connectOrUpdate() {
         ipInput = ipInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard TvIpValidator.isValidLocalIp(ipInput) else {
@@ -386,9 +440,14 @@ struct RemoteView<T: ITvController>: View {
 
     private var utilityButtonsGrid: some View {
         VStack(spacing: 12) {
+            mediaControlRow
+
             HStack(spacing: 12) {
                 utilityButton(icon: "power", title: localization.localized("power")) { showPowerConfirm = true }
                 utilityButton(icon: "speaker.slash.fill", title: localization.localized("mute")) { send(.mute) }
+                if supportsFavorites {
+                    utilityButton(icon: "star.fill", title: localization.localized("btn_favorites")) { send(.favorites) }
+                }
             }
             .alert(isPresented: $showPowerConfirm) {
                 Alert(
@@ -398,6 +457,7 @@ struct RemoteView<T: ITvController>: View {
                     secondaryButton: .cancel(Text(localization.localized("cancel")))
                 )
             }
+
             HStack(spacing: 12) {
                 utilityButton(icon: "trash", title: localization.localized("delete")) { showUnsupported = true }
                 utilityButton(icon: "camera", title: localization.localized("shot")) { showUnsupported = true }
@@ -499,100 +559,16 @@ struct RemoteView<T: ITvController>: View {
 
     private func utilityButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 8) {
                 Image(systemName: icon)
                 Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
+                    .font(.subheadline.bold())
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(Color.secondary.opacity(0.12))
-            .cornerRadius(10)
+            .padding(.vertical, 14)
+            .background(Color.secondary.opacity(0.15))
+            .cornerRadius(12)
         }
-    }
-}
-
-struct RepeatPressButton<Label: View>: View {
-    let command: RemoteCommand
-    let isConnected: () -> Bool
-    let isHapticEnabled: Bool
-    let action: (RemoteCommand) async -> Void
-    let label: () -> Label
-
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var holdTask: Task<Void, Never>? = nil
-    @State private var hasRepeated: Bool = false
-
-    init(command: RemoteCommand, isConnected: @escaping () -> Bool, isHapticEnabled: Bool, action: @escaping (RemoteCommand) async -> Void, @ViewBuilder label: @escaping () -> Label) {
-        self.command = command
-        self.isConnected = isConnected
-        self.isHapticEnabled = isHapticEnabled
-        self.action = action
-        self.label = label
-    }
-
-    var body: some View {
-        Button(action: {
-            if !hasRepeated {
-                if isHapticEnabled {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                }
-                Task { await action(command) }
-            }
-            hasRepeated = false
-        }) {
-            label()
-        }
-        .buttonStyle(PressDetectButtonStyle(onPressChanged: { pressed in
-            if pressed {
-                hasRepeated = false
-                holdTask?.cancel()
-                holdTask = Task {
-                    try? await Task.sleep(nanoseconds: 500_000_000)
-                    if Task.isCancelled || !isConnected() { return }
-
-                    if isHapticEnabled {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    }
-                    hasRepeated = true
-
-                    var count = 0
-                    while count < 30 {
-                        if Task.isCancelled || !isConnected() { break }
-                        await Task { await action(command) }.value
-                        count += 1
-                        if count >= 30 { break }
-                        try? await Task.sleep(nanoseconds: 250_000_000)
-                    }
-                }
-            } else {
-                holdTask?.cancel()
-                holdTask = nil
-            }
-        }))
-        .onChange(of: scenePhase) { _, newPhase in
-            if newPhase != .active {
-                holdTask?.cancel()
-                holdTask = nil
-            }
-        }
-        .onDisappear {
-            holdTask?.cancel()
-            holdTask = nil
-        }
-    }
-}
-
-struct PressDetectButtonStyle: ButtonStyle {
-    let onPressChanged: (Bool) -> Void
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
-            .onChange(of: configuration.isPressed) { _, pressed in
-                onPressChanged(pressed)
-            }
     }
 }
 #endif

@@ -37,6 +37,16 @@ public struct SamsungKeyMapper {
             return "KEY_SEARCH"
         case .favorites:
             return "KEY_FAVCH"
+        case .play:
+            return "KEY_PLAY"
+        case .pause:
+            return "KEY_PAUSE"
+        case .rewind:
+            return "KEY_REWIND"
+        case .fastForward:
+            return "KEY_FF"
+        case .input:
+            return "KEY_SOURCE"
         default:
             return nil
         }
